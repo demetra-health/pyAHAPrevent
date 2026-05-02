@@ -3,12 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - '.github/coverage.svg'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '.github/coverage.svg'
   workflow_dispatch:
 
 permissions:
@@ -64,7 +60,6 @@ jobs:
       - name: Generate coverage badge
         if: matrix.python-version == '3.12' && github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
-          mkdir -p .github
           COVERAGE_PCT=$(grep -oP 'line-rate="\K[^"]+' coverage.xml | head -1 | awk '{printf "%.0f", $1 * 100}')
           if [ "$COVERAGE_PCT" -lt 50 ]; then
             COLOR="red"
@@ -73,7 +68,36 @@ jobs:
           else
             COLOR="success"
           fi
-          curl -s -o .github/coverage.svg "https://img.shields.io/badge/Coverage-${COVERAGE_PCT}%25-${COLOR}?style=flat"
+          mkdir -p badge-out
+          curl -s -o badge-out/coverage.svg "https://img.shields.io/badge/Coverage-${COVERAGE_PCT}%25-${COLOR}?style=flat"
+
+      - name: Publish coverage badge to `badges` branch
+        if: matrix.python-version == '3.12' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          # Keep the badge on a dedicated orphan branch so it doesn't pollute
+          # the main history and doesn't retrigger CI. `[skip ci]` in the
+          # commit message is a second line of defence.
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git fetch origin badges || true
+          if git rev-parse --verify origin/badges >/dev/null 2>&1; then
+            git worktree add /tmp/badges-wt origin/badges
+            cd /tmp/badges-wt
+            git checkout -B badges
+          else
+            git worktree add --detach /tmp/badges-wt
+            cd /tmp/badges-wt
+            git checkout --orphan badges
+            git rm -rf . 2>/dev/null || true
+          fi
+          cp "$GITHUB_WORKSPACE/badge-out/coverage.svg" coverage.svg
+          git add coverage.svg
+          if git diff --cached --quiet; then
+            echo "Badge unchanged; nothing to commit."
+          else
+            git commit -m "Update coverage badge [skip ci]"
+            git push origin badges
+          fi
 
       - name: Upload coverage report
         if: matrix.python-version == '3.12' && always()
