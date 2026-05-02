@@ -1,0 +1,102 @@
+cff-version: 1.2.0
+message: >-
+  If you use pyAHAPrevent in scholarly work, please cite both the underlying
+  PREVENT equations paper (Khan et al. 2024) and this software package.
+title: "pyAHAPrevent: Python port of the AHA PREVENT cardiovascular risk equations"
+type: software
+version: "0.1.0"
+license: GPL-3.0-only
+repository-code: "https://github.com/demetra-health/pyAHAPrevent"
+authors:
+  - name: "pyAHAPrevent contributors"
+keywords:
+  - cardiovascular-risk
+  - PREVENT
+  - ASCVD
+  - heart-failure
+  - risk-prediction
+  - epidemiology
+references:
+  - type: article
+    title: >-
+      Development and Validation of the American Heart Association Predicting
+      Risk of Cardiovascular Disease EVENTs (PREVENT) Equations
+    authors:
+      - family-names: Khan
+        given-names: Sadiya S.
+      - family-names: Matsushita
+        given-names: Kunihiro
+      - family-names: Sang
+        given-names: Yingying
+      - family-names: Ballew
+        given-names: Shoshana H.
+      - family-names: Grams
+        given-names: Morgan E.
+      - family-names: Surapaneni
+        given-names: Aditya
+      - family-names: Blaha
+        given-names: Michael J.
+      - family-names: Carson
+        given-names: April P.
+      - family-names: Chang
+        given-names: Alex R.
+      - family-names: Ciemins
+        given-names: Elizabeth
+      - family-names: Go
+        given-names: Alan S.
+      - family-names: Gutierrez
+        given-names: Orlando M.
+      - family-names: Hwang
+        given-names: Shih-Jen
+      - family-names: Jassal
+        given-names: Simerjot K.
+      - family-names: Kovesdy
+        given-names: Csaba P.
+      - family-names: Lloyd-Jones
+        given-names: Donald M.
+      - family-names: Shlipak
+        given-names: Michael G.
+      - family-names: Palaniappan
+        given-names: Latha P.
+      - family-names: Sperling
+        given-names: Laurence
+      - family-names: Virani
+        given-names: Salim S.
+      - family-names: Tuttle
+        given-names: Katherine
+      - family-names: Neeland
+        given-names: Ian J.
+      - family-names: Chow
+        given-names: Sheryl L.
+      - family-names: Rangaswami
+        given-names: Janani
+      - family-names: Pencina
+        given-names: Michael J.
+      - family-names: Ndumele
+        given-names: Chiadi E.
+      - family-names: Coresh
+        given-names: Josef
+    journal: Circulation
+    year: 2024
+    volume: 149
+    issue: 6
+    start: 430
+    end: 449
+    doi: 10.1161/CIRCULATIONAHA.123.067626
+  - type: software
+    title: "AHAprevent: AHA PREVENT equations for R"
+    version: "1.0.0"
+    authors:
+      - family-names: Krishnan
+        given-names: Vaishnavi
+      - family-names: Petito
+        given-names: Lucia C.
+      - family-names: Huang
+        given-names: Xiaoning
+      - family-names: Khan
+        given-names: Sadiya S.
+    year: 2024
+    notes: >-
+      Upstream R package used as the numerical reference. Distributed under
+      GPL-3.0. pyAHAPrevent's coefficient YAMLs are verified byte-exact
+      against this package's R source via the optional ``audit`` CI job.

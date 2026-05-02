@@ -38,9 +38,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/anomalyco/pyAHAPrevent"
-Documentation = "https://github.com/anomalyco/pyAHAPrevent/blob/main/README.md"
-Repository = "https://github.com/anomalyco/pyAHAPrevent.git"
+Homepage = "https://github.com/demetra-health/pyAHAPrevent"
+Documentation = "https://github.com/demetra-health/pyAHAPrevent/blob/main/README.md"
+Repository = "https://github.com/demetra-health/pyAHAPrevent.git"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -48,8 +48,9 @@ include = ["pyahaprevent*"]
 
 [tool.setuptools.package-data]
 # Ship the YAML coefficient files inside the wheel/sdist; they are loaded at
-# runtime by pyahaprevent.coefficients.
-pyahaprevent = ["coefficients/*.yaml"]
+# runtime by pyahaprevent.coefficients. The empty ``py.typed`` marker signals
+# PEP 561 compliance so downstream type checkers pick up our annotations.
+pyahaprevent = ["coefficients/*.yaml", "py.typed"]
 
 [tool.ruff]
 line-length = 88

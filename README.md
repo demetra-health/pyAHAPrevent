@@ -138,7 +138,7 @@ pyAHAPrevent/
 ## Development
 
 ```bash
-git clone https://github.com/anomalyco/pyAHAPrevent.git
+git clone https://github.com/demetra-health/pyAHAPrevent.git
 cd pyAHAPrevent
 python -m venv venv
 source venv/bin/activate
