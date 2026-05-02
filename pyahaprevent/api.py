@@ -8,6 +8,8 @@ This module provides the 5 top-level functions for cardiovascular risk predictio
 - prevent_sdi: Model with SDI add-on
 """
 
+from typing import Dict, Tuple, Union
+
 import numpy as np
 import pandas as pd
 
@@ -21,10 +23,12 @@ from pyahaprevent.validation import (
     mask_invalid_uacr,
 )
 
+ArrayLike = Union[int, float, list, np.ndarray]
 
-def _prepare_inputs(*args):
+
+def _prepare_inputs(*args: ArrayLike) -> Tuple[np.ndarray, ...]:
     """Convert inputs to numpy arrays and broadcast."""
-    arrays = []
+    arrays: list[np.ndarray] = []
     max_len = 1
 
     for arg in args:
@@ -37,7 +41,19 @@ def _prepare_inputs(*args):
     )
 
 
-def prevent_base(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin):
+def prevent_base(
+    sex: ArrayLike,
+    age: ArrayLike,
+    tc: ArrayLike,
+    hdl: ArrayLike,
+    sbp: ArrayLike,
+    dm: ArrayLike,
+    smoking: ArrayLike,
+    bmi: ArrayLike,
+    egfr: ArrayLike,
+    bptreat: ArrayLike,
+    statin: ArrayLike,
+) -> pd.DataFrame:
     """Base model for cardiovascular risk prediction."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
@@ -56,7 +72,7 @@ def prevent_base(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
         statin_arr,
     ) = inputs
 
-    results = {
+    results: Dict[str, np.ndarray] = {
         "prevent_base_10yr_CVD": np.full(len(sex_arr), np.nan),
         "prevent_base_10yr_ASCVD": np.full(len(sex_arr), np.nan),
         "prevent_base_10yr_HF": np.full(len(sex_arr), np.nan),
@@ -136,25 +152,25 @@ def prevent_base(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
 
 
 def _compute_base_outcomes(
-    coeffs,
-    age_std,
-    age_std_sq,
-    nonhdl_cvd,
-    nonhdl_ascvd,
-    hdl_std,
-    sbp_low,
-    sbp_high,
-    dm,
-    smoking,
-    bmi_low,
-    bmi_high,
-    egfr_low,
-    egfr_high,
-    bptreat,
-    statin,
-):
+    coeffs: Dict,
+    age_std: float,
+    age_std_sq: float,
+    nonhdl_cvd: float,
+    nonhdl_ascvd: float,
+    hdl_std: float,
+    sbp_low: float,
+    sbp_high: float,
+    dm: float,
+    smoking: float,
+    bmi_low: float,
+    bmi_high: float,
+    egfr_low: float,
+    egfr_high: float,
+    bptreat: float,
+    statin: float,
+) -> Dict[str, float]:
     """Compute all outcomes for base model."""
-    result = {}
+    result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
         ("10yr_CVD", nonhdl_cvd),
@@ -219,8 +235,21 @@ def _compute_base_outcomes(
 
 
 def prevent_full(
-    sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, uacr, hba1c, sdi
-):
+    sex: ArrayLike,
+    age: ArrayLike,
+    tc: ArrayLike,
+    hdl: ArrayLike,
+    sbp: ArrayLike,
+    dm: ArrayLike,
+    smoking: ArrayLike,
+    bmi: ArrayLike,
+    egfr: ArrayLike,
+    bptreat: ArrayLike,
+    statin: ArrayLike,
+    uacr: ArrayLike,
+    hba1c: ArrayLike,
+    sdi: ArrayLike,
+) -> pd.DataFrame:
     """Full model with UACR, HbA1c, and SDI."""
     inputs = _prepare_inputs(
         sex,
@@ -255,7 +284,7 @@ def prevent_full(
         sdi_arr,
     ) = inputs
 
-    results = {
+    results: Dict[str, np.ndarray] = {
         "prevent_full_10yr_CVD": np.full(len(sex_arr), np.nan),
         "prevent_full_10yr_ASCVD": np.full(len(sex_arr), np.nan),
         "prevent_full_10yr_HF": np.full(len(sex_arr), np.nan),
@@ -298,16 +327,18 @@ def prevent_full(
         bmi_high = (max(bmi_i, 30) - 30) / 5
 
         uacr_adj = adjust_uacr(np.array([uacr_i]))[0]
-        uacr_term = np.log(uacr_adj) if not np.isnan(uacr_i) else np.nan
+        uacr_term: float = np.log(uacr_adj) if not np.isnan(uacr_i) else np.nan  # type: ignore[assignment]
         hba1c_dm = (hba1c_i - 5.3) * dm_i if not np.isnan(hba1c_i) else np.nan
         hba1c_nodm = (hba1c_i - 5.3) * (1 - dm_i) if not np.isnan(hba1c_i) else np.nan
-        hba1c_term = (
+        hba1c_term: Tuple[float, float] = (
             (hba1c_dm, hba1c_nodm) if not np.isnan(hba1c_i) else (np.nan, np.nan)
-        )
+        )  # type: ignore[assignment]
         sdi_cat = sdicat(np.array([sdi_i]))[0]
         sdi_term1 = (2 - sdi_cat) * sdi_cat if not np.isnan(sdi_i) else np.nan
         sdi_term2 = (sdi_cat - 1) * (0.5 * sdi_cat) if not np.isnan(sdi_i) else np.nan
-        sdi_term = (sdi_term1, sdi_term2) if not np.isnan(sdi_i) else (np.nan, np.nan)
+        sdi_term: Tuple[float, float] = (
+            (sdi_term1, sdi_term2) if not np.isnan(sdi_i) else (np.nan, np.nan)
+        )  # type: ignore[assignment]
 
         result_i = _compute_full_outcomes(
             coeffs,
@@ -356,28 +387,28 @@ def prevent_full(
 
 
 def _compute_full_outcomes(
-    coeffs,
-    age_std,
-    age_std_sq,
-    nonhdl_cvd,
-    nonhdl_ascvd,
-    hdl_std,
-    sbp_low,
-    sbp_high,
-    dm,
-    smoking,
-    bmi_low,
-    bmi_high,
-    egfr_low,
-    egfr_high,
-    bptreat,
-    statin,
-    uacr_term,
-    hba1c_term,
-    sdi_term,
-):
+    coeffs: Dict,
+    age_std: float,
+    age_std_sq: float,
+    nonhdl_cvd: float,
+    nonhdl_ascvd: float,
+    hdl_std: float,
+    sbp_low: float,
+    sbp_high: float,
+    dm: float,
+    smoking: float,
+    bmi_low: float,
+    bmi_high: float,
+    egfr_low: float,
+    egfr_high: float,
+    bptreat: float,
+    statin: float,
+    uacr_term: float,
+    hba1c_term: Tuple[float, float],
+    sdi_term: Tuple[float, float],
+) -> Dict[str, float]:
     """Compute all outcomes for full model."""
-    result = {}
+    result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
         ("10yr_CVD", nonhdl_cvd),
@@ -475,7 +506,20 @@ def _compute_full_outcomes(
     return result
 
 
-def prevent_uacr(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, uacr):
+def prevent_uacr(
+    sex: ArrayLike,
+    age: ArrayLike,
+    tc: ArrayLike,
+    hdl: ArrayLike,
+    sbp: ArrayLike,
+    dm: ArrayLike,
+    smoking: ArrayLike,
+    bmi: ArrayLike,
+    egfr: ArrayLike,
+    bptreat: ArrayLike,
+    statin: ArrayLike,
+    uacr: ArrayLike,
+) -> pd.DataFrame:
     """Model with UACR add-on."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, uacr
@@ -495,7 +539,7 @@ def prevent_uacr(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
         uacr_arr,
     ) = inputs
 
-    results = {
+    results: Dict[str, np.ndarray] = {
         "prevent_uacr_10yr_CVD": np.full(len(sex_arr), np.nan),
         "prevent_uacr_10yr_ASCVD": np.full(len(sex_arr), np.nan),
         "prevent_uacr_10yr_HF": np.full(len(sex_arr), np.nan),
@@ -536,7 +580,7 @@ def prevent_uacr(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
         bmi_high = (max(bmi_i, 30) - 30) / 5
 
         uacr_adj = adjust_uacr(np.array([uacr_i]))[0]
-        uacr_term = np.log(uacr_adj) if not np.isnan(uacr_i) else np.nan
+        uacr_term: float = np.log(uacr_adj) if not np.isnan(uacr_i) else np.nan  # type: ignore[assignment]
 
         result_i = _compute_uacr_outcomes(
             coeffs,
@@ -581,26 +625,26 @@ def prevent_uacr(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
 
 
 def _compute_uacr_outcomes(
-    coeffs,
-    age_std,
-    age_std_sq,
-    nonhdl_cvd,
-    nonhdl_ascvd,
-    hdl_std,
-    sbp_low,
-    sbp_high,
-    dm,
-    smoking,
-    bmi_low,
-    bmi_high,
-    egfr_low,
-    egfr_high,
-    bptreat,
-    statin,
-    uacr_term,
-):
+    coeffs: Dict,
+    age_std: float,
+    age_std_sq: float,
+    nonhdl_cvd: float,
+    nonhdl_ascvd: float,
+    hdl_std: float,
+    sbp_low: float,
+    sbp_high: float,
+    dm: float,
+    smoking: float,
+    bmi_low: float,
+    bmi_high: float,
+    egfr_low: float,
+    egfr_high: float,
+    bptreat: float,
+    statin: float,
+    uacr_term: float,
+) -> Dict[str, float]:
     """Compute all outcomes for uacr model."""
-    result = {}
+    result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
         ("10yr_CVD", nonhdl_cvd),
@@ -675,8 +719,19 @@ def _compute_uacr_outcomes(
 
 
 def prevent_hba1c(
-    sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, hba1c
-):
+    sex: ArrayLike,
+    age: ArrayLike,
+    tc: ArrayLike,
+    hdl: ArrayLike,
+    sbp: ArrayLike,
+    dm: ArrayLike,
+    smoking: ArrayLike,
+    bmi: ArrayLike,
+    egfr: ArrayLike,
+    bptreat: ArrayLike,
+    statin: ArrayLike,
+    hba1c: ArrayLike,
+) -> pd.DataFrame:
     """Model with HbA1c add-on."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, hba1c
@@ -696,7 +751,7 @@ def prevent_hba1c(
         hba1c_arr,
     ) = inputs
 
-    results = {
+    results: Dict[str, np.ndarray] = {
         "prevent_hba1c_10yr_CVD": np.full(len(sex_arr), np.nan),
         "prevent_hba1c_10yr_ASCVD": np.full(len(sex_arr), np.nan),
         "prevent_hba1c_10yr_HF": np.full(len(sex_arr), np.nan),
@@ -738,9 +793,9 @@ def prevent_hba1c(
 
         hba1c_dm = (hba1c_i - 5.3) * dm_i if not np.isnan(hba1c_i) else np.nan
         hba1c_nodm = (hba1c_i - 5.3) * (1 - dm_i) if not np.isnan(hba1c_i) else np.nan
-        hba1c_term = (
+        hba1c_term: Tuple[float, float] = (
             (hba1c_dm, hba1c_nodm) if not np.isnan(hba1c_i) else (np.nan, np.nan)
-        )
+        )  # type: ignore[assignment]
 
         result_i = _compute_hba1c_outcomes(
             coeffs,
@@ -785,26 +840,26 @@ def prevent_hba1c(
 
 
 def _compute_hba1c_outcomes(
-    coeffs,
-    age_std,
-    age_std_sq,
-    nonhdl_cvd,
-    nonhdl_ascvd,
-    hdl_std,
-    sbp_low,
-    sbp_high,
-    dm,
-    smoking,
-    bmi_low,
-    bmi_high,
-    egfr_low,
-    egfr_high,
-    bptreat,
-    statin,
-    hba1c_term,
-):
+    coeffs: Dict,
+    age_std: float,
+    age_std_sq: float,
+    nonhdl_cvd: float,
+    nonhdl_ascvd: float,
+    hdl_std: float,
+    sbp_low: float,
+    sbp_high: float,
+    dm: float,
+    smoking: float,
+    bmi_low: float,
+    bmi_high: float,
+    egfr_low: float,
+    egfr_high: float,
+    bptreat: float,
+    statin: float,
+    hba1c_term: Tuple[float, float],
+) -> Dict[str, float]:
     """Compute all outcomes for hba1c model."""
-    result = {}
+    result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
         ("10yr_CVD", nonhdl_cvd),
@@ -880,7 +935,20 @@ def _compute_hba1c_outcomes(
     return result
 
 
-def prevent_sdi(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, sdi):
+def prevent_sdi(
+    sex: ArrayLike,
+    age: ArrayLike,
+    tc: ArrayLike,
+    hdl: ArrayLike,
+    sbp: ArrayLike,
+    dm: ArrayLike,
+    smoking: ArrayLike,
+    bmi: ArrayLike,
+    egfr: ArrayLike,
+    bptreat: ArrayLike,
+    statin: ArrayLike,
+    sdi: ArrayLike,
+) -> pd.DataFrame:
     """Model with SDI add-on."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, sdi
@@ -900,7 +968,7 @@ def prevent_sdi(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin,
         sdi_arr,
     ) = inputs
 
-    results = {
+    results: Dict[str, np.ndarray] = {
         "prevent_sdi_10yr_CVD": np.full(len(sex_arr), np.nan),
         "prevent_sdi_10yr_ASCVD": np.full(len(sex_arr), np.nan),
         "prevent_sdi_10yr_HF": np.full(len(sex_arr), np.nan),
@@ -943,7 +1011,9 @@ def prevent_sdi(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin,
         sdi_cat = sdicat(np.array([sdi_i]))[0]
         sdi_term1 = (2 - sdi_cat) * sdi_cat if not np.isnan(sdi_i) else np.nan
         sdi_term2 = (sdi_cat - 1) * (0.5 * sdi_cat) if not np.isnan(sdi_i) else np.nan
-        sdi_term = (sdi_term1, sdi_term2) if not np.isnan(sdi_i) else (np.nan, np.nan)
+        sdi_term: Tuple[float, float] = (
+            (sdi_term1, sdi_term2) if not np.isnan(sdi_i) else (np.nan, np.nan)
+        )  # type: ignore[assignment]
 
         result_i = _compute_sdi_outcomes(
             coeffs,
@@ -988,26 +1058,26 @@ def prevent_sdi(sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin,
 
 
 def _compute_sdi_outcomes(
-    coeffs,
-    age_std,
-    age_std_sq,
-    nonhdl_cvd,
-    nonhdl_ascvd,
-    hdl_std,
-    sbp_low,
-    sbp_high,
-    dm,
-    smoking,
-    bmi_low,
-    bmi_high,
-    egfr_low,
-    egfr_high,
-    bptreat,
-    statin,
-    sdi_term,
-):
+    coeffs: Dict,
+    age_std: float,
+    age_std_sq: float,
+    nonhdl_cvd: float,
+    nonhdl_ascvd: float,
+    hdl_std: float,
+    sbp_low: float,
+    sbp_high: float,
+    dm: float,
+    smoking: float,
+    bmi_low: float,
+    bmi_high: float,
+    egfr_low: float,
+    egfr_high: float,
+    bptreat: float,
+    statin: float,
+    sdi_term: Tuple[float, float],
+) -> Dict[str, float]:
     """Compute all outcomes for sdi model."""
-    result = {}
+    result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
         ("10yr_CVD", nonhdl_cvd),
