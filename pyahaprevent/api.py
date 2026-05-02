@@ -6,6 +6,10 @@ This module provides the 5 top-level functions for cardiovascular risk predictio
 - prevent_uacr: Model with UACR add-on
 - prevent_hba1c: Model with HbA1c add-on
 - prevent_sdi: Model with SDI add-on
+
+Each model has two variants:
+- *_single: Single patient prediction (returns Dict[str, float])
+- *_batch: Batch processing from DataFrame (returns pd.DataFrame)
 """
 
 from typing import Dict, Tuple, Union
@@ -26,35 +30,51 @@ from pyahaprevent.validation import (
 ArrayLike = Union[int, float, list, np.ndarray]
 
 
+def _validate_columns(df: pd.DataFrame, required_columns: set) -> None:
+    """Validate that DataFrame has required columns."""
+    missing = required_columns - set(df.columns)
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+
 def _prepare_inputs(*args: ArrayLike) -> Tuple[np.ndarray, ...]:
     """Convert inputs to numpy arrays and broadcast."""
     arrays: list[np.ndarray] = []
-    max_len = 1
+    max_len = 0
 
     for arg in args:
         arr = np.array([arg]) if np.isscalar(arg) else np.array(arg, dtype=float)
         arrays.append(arr)
-        max_len = max(max_len, len(arr))
+        if len(arr) > max_len:
+            max_len = len(arr)
+
+    if max_len == 0:
+        return tuple(np.array([]) for _ in args)
 
     return tuple(
         arr if len(arr) == max_len else np.full(max_len, arr[0]) for arr in arrays
     )
 
 
-def prevent_base(
-    sex: ArrayLike,
-    age: ArrayLike,
-    tc: ArrayLike,
-    hdl: ArrayLike,
-    sbp: ArrayLike,
-    dm: ArrayLike,
-    smoking: ArrayLike,
-    bmi: ArrayLike,
-    egfr: ArrayLike,
-    bptreat: ArrayLike,
-    statin: ArrayLike,
+# =============================================================================
+# BASE MODEL
+# =============================================================================
+
+
+def _prevent_base_impl(
+    sex: np.ndarray,
+    age: np.ndarray,
+    tc: np.ndarray,
+    hdl: np.ndarray,
+    sbp: np.ndarray,
+    dm: np.ndarray,
+    smoking: np.ndarray,
+    bmi: np.ndarray,
+    egfr: np.ndarray,
+    bptreat: np.ndarray,
+    statin: np.ndarray,
 ) -> pd.DataFrame:
-    """Base model for cardiovascular risk prediction."""
+    """Internal implementation for base model."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
     )
@@ -151,6 +171,133 @@ def prevent_base(
     return results_df
 
 
+def prevent_base_single(
+    sex: int,
+    age: int,
+    tc: int,
+    hdl: int,
+    sbp: int,
+    dm: int,
+    smoking: int,
+    bmi: int,
+    egfr: int,
+    bptreat: int,
+    statin: int,
+) -> Dict[str, float]:
+    """Single patient base model prediction.
+
+    Parameters
+    ----------
+    sex : int
+        Sex (0=male, 1=female)
+    age : int
+        Age (30-79 years)
+    tc : int
+        Total cholesterol (mg/dL)
+    hdl : int
+        HDL cholesterol (mg/dL)
+    sbp : int
+        Systolic blood pressure (mmHg)
+    dm : int
+        Diabetes status (0=no, 1=yes)
+    smoking : int
+        Smoking status (0=no, 1=yes)
+    bmi : int
+        Body mass index (kg/m2)
+    egfr : int
+        Estimated glomerular filtration rate (mL/min/1.73m2)
+    bptreat : int
+        Blood pressure treatment (0=no, 1=yes)
+    statin : int
+        Statin use (0=no, 1=yes)
+
+    Returns
+    -------
+    Dict[str, float]
+        Dictionary with 6 risk values:
+        - prevent_base_10yr_CVD
+        - prevent_base_10yr_ASCVD
+        - prevent_base_10yr_HF
+        - prevent_base_30yr_CVD
+        - prevent_base_30yr_ASCVD
+        - prevent_base_30yr_HF
+    """
+    result = _prevent_base_impl(
+        np.array([sex]),
+        np.array([age]),
+        np.array([tc]),
+        np.array([hdl]),
+        np.array([sbp]),
+        np.array([dm]),
+        np.array([smoking]),
+        np.array([bmi]),
+        np.array([egfr]),
+        np.array([bptreat]),
+        np.array([statin]),
+    )
+    return result.iloc[0].to_dict()
+
+
+def prevent_base_batch(df: pd.DataFrame) -> pd.DataFrame:
+    """Batch base model prediction from DataFrame.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame with columns:
+        sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with 6 columns:
+        - prevent_base_10yr_CVD
+        - prevent_base_10yr_ASCVD
+        - prevent_base_10yr_HF
+        - prevent_base_30yr_CVD
+        - prevent_base_30yr_ASCVD
+        - prevent_base_30yr_HF
+
+    Raises
+    ------
+    ValueError
+        If required columns are missing
+    """
+    required_columns = {
+        "sex",
+        "age",
+        "tc",
+        "hdl",
+        "sbp",
+        "dm",
+        "smoking",
+        "bmi",
+        "egfr",
+        "bptreat",
+        "statin",
+    }
+    _validate_columns(df, required_columns)
+
+    return _prevent_base_impl(
+        df["sex"].values,
+        df["age"].values,
+        df["tc"].values,
+        df["hdl"].values,
+        df["sbp"].values,
+        df["dm"].values,
+        df["smoking"].values,
+        df["bmi"].values,
+        df["egfr"].values,
+        df["bptreat"].values,
+        df["statin"].values,
+    )
+
+
+# =============================================================================
+# COMPUTE HELPERS (shared by single and batch)
+# =============================================================================
+
+
 def _compute_base_outcomes(
     coeffs: Dict,
     age_std: float,
@@ -234,23 +381,28 @@ def _compute_base_outcomes(
     return result
 
 
-def prevent_full(
-    sex: ArrayLike,
-    age: ArrayLike,
-    tc: ArrayLike,
-    hdl: ArrayLike,
-    sbp: ArrayLike,
-    dm: ArrayLike,
-    smoking: ArrayLike,
-    bmi: ArrayLike,
-    egfr: ArrayLike,
-    bptreat: ArrayLike,
-    statin: ArrayLike,
-    uacr: ArrayLike,
-    hba1c: ArrayLike,
-    sdi: ArrayLike,
+# =============================================================================
+# FULL MODEL
+# =============================================================================
+
+
+def _prevent_full_impl(
+    sex: np.ndarray,
+    age: np.ndarray,
+    tc: np.ndarray,
+    hdl: np.ndarray,
+    sbp: np.ndarray,
+    dm: np.ndarray,
+    smoking: np.ndarray,
+    bmi: np.ndarray,
+    egfr: np.ndarray,
+    bptreat: np.ndarray,
+    statin: np.ndarray,
+    uacr: np.ndarray,
+    hba1c: np.ndarray,
+    sdi: np.ndarray,
 ) -> pd.DataFrame:
-    """Full model with UACR, HbA1c, and SDI."""
+    """Internal implementation for full model."""
     inputs = _prepare_inputs(
         sex,
         age,
@@ -386,6 +538,80 @@ def prevent_full(
     return results_df
 
 
+def prevent_full_single(
+    sex: int,
+    age: int,
+    tc: int,
+    hdl: int,
+    sbp: int,
+    dm: int,
+    smoking: int,
+    bmi: int,
+    egfr: int,
+    bptreat: int,
+    statin: int,
+    uacr: int,
+    hba1c: int,
+    sdi: int,
+) -> Dict[str, float]:
+    """Single patient full model prediction."""
+    result = _prevent_full_impl(
+        np.array([sex]),
+        np.array([age]),
+        np.array([tc]),
+        np.array([hdl]),
+        np.array([sbp]),
+        np.array([dm]),
+        np.array([smoking]),
+        np.array([bmi]),
+        np.array([egfr]),
+        np.array([bptreat]),
+        np.array([statin]),
+        np.array([uacr]),
+        np.array([hba1c]),
+        np.array([sdi]),
+    )
+    return result.iloc[0].to_dict()
+
+
+def prevent_full_batch(df: pd.DataFrame) -> pd.DataFrame:
+    """Batch full model prediction from DataFrame."""
+    required_columns = {
+        "sex",
+        "age",
+        "tc",
+        "hdl",
+        "sbp",
+        "dm",
+        "smoking",
+        "bmi",
+        "egfr",
+        "bptreat",
+        "statin",
+        "uacr",
+        "hba1c",
+        "sdi",
+    }
+    _validate_columns(df, required_columns)
+
+    return _prevent_full_impl(
+        df["sex"].values,
+        df["age"].values,
+        df["tc"].values,
+        df["hdl"].values,
+        df["sbp"].values,
+        df["dm"].values,
+        df["smoking"].values,
+        df["bmi"].values,
+        df["egfr"].values,
+        df["bptreat"].values,
+        df["statin"].values,
+        df["uacr"].values,
+        df["hba1c"].values,
+        df["sdi"].values,
+    )
+
+
 def _compute_full_outcomes(
     coeffs: Dict,
     age_std: float,
@@ -506,21 +732,26 @@ def _compute_full_outcomes(
     return result
 
 
-def prevent_uacr(
-    sex: ArrayLike,
-    age: ArrayLike,
-    tc: ArrayLike,
-    hdl: ArrayLike,
-    sbp: ArrayLike,
-    dm: ArrayLike,
-    smoking: ArrayLike,
-    bmi: ArrayLike,
-    egfr: ArrayLike,
-    bptreat: ArrayLike,
-    statin: ArrayLike,
-    uacr: ArrayLike,
+# =============================================================================
+# UACR MODEL
+# =============================================================================
+
+
+def _prevent_uacr_impl(
+    sex: np.ndarray,
+    age: np.ndarray,
+    tc: np.ndarray,
+    hdl: np.ndarray,
+    sbp: np.ndarray,
+    dm: np.ndarray,
+    smoking: np.ndarray,
+    bmi: np.ndarray,
+    egfr: np.ndarray,
+    bptreat: np.ndarray,
+    statin: np.ndarray,
+    uacr: np.ndarray,
 ) -> pd.DataFrame:
-    """Model with UACR add-on."""
+    """Internal implementation for UACR model."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, uacr
     )
@@ -624,6 +855,72 @@ def prevent_uacr(
     return results_df
 
 
+def prevent_uacr_single(
+    sex: int,
+    age: int,
+    tc: int,
+    hdl: int,
+    sbp: int,
+    dm: int,
+    smoking: int,
+    bmi: int,
+    egfr: int,
+    bptreat: int,
+    statin: int,
+    uacr: int,
+) -> Dict[str, float]:
+    """Single patient UACR model prediction."""
+    result = _prevent_uacr_impl(
+        np.array([sex]),
+        np.array([age]),
+        np.array([tc]),
+        np.array([hdl]),
+        np.array([sbp]),
+        np.array([dm]),
+        np.array([smoking]),
+        np.array([bmi]),
+        np.array([egfr]),
+        np.array([bptreat]),
+        np.array([statin]),
+        np.array([uacr]),
+    )
+    return result.iloc[0].to_dict()
+
+
+def prevent_uacr_batch(df: pd.DataFrame) -> pd.DataFrame:
+    """Batch UACR model prediction from DataFrame."""
+    required_columns = {
+        "sex",
+        "age",
+        "tc",
+        "hdl",
+        "sbp",
+        "dm",
+        "smoking",
+        "bmi",
+        "egfr",
+        "bptreat",
+        "statin",
+        "uacr",
+    }
+    _validate_columns(df, required_columns)
+
+    return _prevent_uacr_impl(
+        df["sex"].values,
+        df["age"].values,
+        df["tc"].values,
+        df["hdl"].values,
+        df["sbp"].values,
+        df["dm"].values,
+        df["smoking"].values,
+        df["bmi"].values,
+        df["egfr"].values,
+        df["bptreat"].values,
+        df["statin"].values,
+        df["uacr"].values,
+    )
+
+
 def _compute_uacr_outcomes(
     coeffs: Dict,
     age_std: float,
@@ -643,7 +940,7 @@ def _compute_uacr_outcomes(
     statin: float,
     uacr_term: float,
 ) -> Dict[str, float]:
-    """Compute all outcomes for uacr model."""
+    """Compute all outcomes for UACR model."""
     result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
@@ -718,21 +1015,26 @@ def _compute_uacr_outcomes(
     return result
 
 
-def prevent_hba1c(
-    sex: ArrayLike,
-    age: ArrayLike,
-    tc: ArrayLike,
-    hdl: ArrayLike,
-    sbp: ArrayLike,
-    dm: ArrayLike,
-    smoking: ArrayLike,
-    bmi: ArrayLike,
-    egfr: ArrayLike,
-    bptreat: ArrayLike,
-    statin: ArrayLike,
-    hba1c: ArrayLike,
+# =============================================================================
+# HBA1C MODEL
+# =============================================================================
+
+
+def _prevent_hba1c_impl(
+    sex: np.ndarray,
+    age: np.ndarray,
+    tc: np.ndarray,
+    hdl: np.ndarray,
+    sbp: np.ndarray,
+    dm: np.ndarray,
+    smoking: np.ndarray,
+    bmi: np.ndarray,
+    egfr: np.ndarray,
+    bptreat: np.ndarray,
+    statin: np.ndarray,
+    hba1c: np.ndarray,
 ) -> pd.DataFrame:
-    """Model with HbA1c add-on."""
+    """Internal implementation for HbA1c model."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, hba1c
     )
@@ -839,6 +1141,72 @@ def prevent_hba1c(
     return results_df
 
 
+def prevent_hba1c_single(
+    sex: int,
+    age: int,
+    tc: int,
+    hdl: int,
+    sbp: int,
+    dm: int,
+    smoking: int,
+    bmi: int,
+    egfr: int,
+    bptreat: int,
+    statin: int,
+    hba1c: int,
+) -> Dict[str, float]:
+    """Single patient HbA1c model prediction."""
+    result = _prevent_hba1c_impl(
+        np.array([sex]),
+        np.array([age]),
+        np.array([tc]),
+        np.array([hdl]),
+        np.array([sbp]),
+        np.array([dm]),
+        np.array([smoking]),
+        np.array([bmi]),
+        np.array([egfr]),
+        np.array([bptreat]),
+        np.array([statin]),
+        np.array([hba1c]),
+    )
+    return result.iloc[0].to_dict()
+
+
+def prevent_hba1c_batch(df: pd.DataFrame) -> pd.DataFrame:
+    """Batch HbA1c model prediction from DataFrame."""
+    required_columns = {
+        "sex",
+        "age",
+        "tc",
+        "hdl",
+        "sbp",
+        "dm",
+        "smoking",
+        "bmi",
+        "egfr",
+        "bptreat",
+        "statin",
+        "hba1c",
+    }
+    _validate_columns(df, required_columns)
+
+    return _prevent_hba1c_impl(
+        df["sex"].values,
+        df["age"].values,
+        df["tc"].values,
+        df["hdl"].values,
+        df["sbp"].values,
+        df["dm"].values,
+        df["smoking"].values,
+        df["bmi"].values,
+        df["egfr"].values,
+        df["bptreat"].values,
+        df["statin"].values,
+        df["hba1c"].values,
+    )
+
+
 def _compute_hba1c_outcomes(
     coeffs: Dict,
     age_std: float,
@@ -858,7 +1226,7 @@ def _compute_hba1c_outcomes(
     statin: float,
     hba1c_term: Tuple[float, float],
 ) -> Dict[str, float]:
-    """Compute all outcomes for hba1c model."""
+    """Compute all outcomes for HbA1c model."""
     result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
@@ -935,21 +1303,26 @@ def _compute_hba1c_outcomes(
     return result
 
 
-def prevent_sdi(
-    sex: ArrayLike,
-    age: ArrayLike,
-    tc: ArrayLike,
-    hdl: ArrayLike,
-    sbp: ArrayLike,
-    dm: ArrayLike,
-    smoking: ArrayLike,
-    bmi: ArrayLike,
-    egfr: ArrayLike,
-    bptreat: ArrayLike,
-    statin: ArrayLike,
-    sdi: ArrayLike,
+# =============================================================================
+# SDI MODEL
+# =============================================================================
+
+
+def _prevent_sdi_impl(
+    sex: np.ndarray,
+    age: np.ndarray,
+    tc: np.ndarray,
+    hdl: np.ndarray,
+    sbp: np.ndarray,
+    dm: np.ndarray,
+    smoking: np.ndarray,
+    bmi: np.ndarray,
+    egfr: np.ndarray,
+    bptreat: np.ndarray,
+    statin: np.ndarray,
+    sdi: np.ndarray,
 ) -> pd.DataFrame:
-    """Model with SDI add-on."""
+    """Internal implementation for SDI model."""
     inputs = _prepare_inputs(
         sex, age, tc, hdl, sbp, dm, smoking, bmi, egfr, bptreat, statin, sdi
     )
@@ -1057,6 +1430,72 @@ def prevent_sdi(
     return results_df
 
 
+def prevent_sdi_single(
+    sex: int,
+    age: int,
+    tc: int,
+    hdl: int,
+    sbp: int,
+    dm: int,
+    smoking: int,
+    bmi: int,
+    egfr: int,
+    bptreat: int,
+    statin: int,
+    sdi: int,
+) -> Dict[str, float]:
+    """Single patient SDI model prediction."""
+    result = _prevent_sdi_impl(
+        np.array([sex]),
+        np.array([age]),
+        np.array([tc]),
+        np.array([hdl]),
+        np.array([sbp]),
+        np.array([dm]),
+        np.array([smoking]),
+        np.array([bmi]),
+        np.array([egfr]),
+        np.array([bptreat]),
+        np.array([statin]),
+        np.array([sdi]),
+    )
+    return result.iloc[0].to_dict()
+
+
+def prevent_sdi_batch(df: pd.DataFrame) -> pd.DataFrame:
+    """Batch SDI model prediction from DataFrame."""
+    required_columns = {
+        "sex",
+        "age",
+        "tc",
+        "hdl",
+        "sbp",
+        "dm",
+        "smoking",
+        "bmi",
+        "egfr",
+        "bptreat",
+        "statin",
+        "sdi",
+    }
+    _validate_columns(df, required_columns)
+
+    return _prevent_sdi_impl(
+        df["sex"].values,
+        df["age"].values,
+        df["tc"].values,
+        df["hdl"].values,
+        df["sbp"].values,
+        df["dm"].values,
+        df["smoking"].values,
+        df["bmi"].values,
+        df["egfr"].values,
+        df["bptreat"].values,
+        df["statin"].values,
+        df["sdi"].values,
+    )
+
+
 def _compute_sdi_outcomes(
     coeffs: Dict,
     age_std: float,
@@ -1076,7 +1515,7 @@ def _compute_sdi_outcomes(
     statin: float,
     sdi_term: Tuple[float, float],
 ) -> Dict[str, float]:
-    """Compute all outcomes for sdi model."""
+    """Compute all outcomes for SDI model."""
     result: Dict[str, float] = {}
 
     for outcome_key, nonhdl_std in [
