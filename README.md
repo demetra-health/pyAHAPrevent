@@ -1,3 +1,5 @@
+[![CI](https://github.com/demetra-health/pyAHAPrevent/actions/workflows/ci.yml/badge.svg)](https://github.com/demetra-health/pyAHAPrevent/actions/workflows/ci.yml)
+
 # pyAHAPrevent
 
 Python port of the AHA PREVENT cardiovascular risk equations.
