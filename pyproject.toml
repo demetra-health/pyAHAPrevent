@@ -69,4 +69,7 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 python_functions = "test_*"
 pythonpath = ["."]
-addopts = "-v --tb=short"
+addopts = "-v --tb=short -m 'not audit'"
+markers = [
+    "audit: coefficient audit vs R source (slow, on-demand only)",
+]

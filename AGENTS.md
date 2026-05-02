@@ -153,7 +153,9 @@ ruff format pyahaprevent/ tests/
 
 1. **Never edit coefficients directly.** If a coefficient is wrong, trace back
    to the R source (`references/AHAprevent/R/AHA_prevent_equations.R`) and
-   update the YAML only after verifying against the R source.
+   update the YAML only after verifying against the R source. Preferably use
+   `python scripts/extract_r_coefficients.py --fix` which mechanically rewrites
+   YAML files from R source.
 2. **Never edit `references/`.** It is a read-only reference.
 3. **Maintain the 200-line-per-file budget.** If a file grows, split it.
 4. **Every change must keep all vignette tests passing** (they are the primary
@@ -161,6 +163,25 @@ ruff format pyahaprevent/ tests/
 5. **Validation rules are in a single place** (`validation.py`). Adding a new
    rule requires updating the spec-03 table, the implementation, and at least
    one test.
+6. **Three small behavioural differences from R** are documented in
+   `specs/03-rewrite-plan.md` under "Deviations from the R Reference". Two
+   are masked by validation anyway; the third (stricter `sdi` validation) is
+   a correctness improvement.
+
+## Coefficient Audit
+
+`scripts/extract_r_coefficients.py` parses `AHA_prevent_equations.R` and
+verifies every YAML coefficient against the R source. Run:
+
+```bash
+python scripts/extract_r_coefficients.py          # dry run, report diffs
+python scripts/extract_r_coefficients.py --fix    # rewrite YAMLs to match R
+pytest tests/ -m audit                            # same check via pytest
+```
+
+The audit test is gated by the `audit` pytest marker and excluded from the
+default test run (`addopts = "-m 'not audit'"` in pyproject.toml). In CI it
+runs only as part of the manual `audit` workflow_dispatch job.
 
 ## References
 

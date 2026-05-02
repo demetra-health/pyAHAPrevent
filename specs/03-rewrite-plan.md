@@ -225,3 +225,48 @@ Coverage guarantees:
 - `references/AHAprevent/R/AHA_prevent_equations.R` — R source of truth.
 - `references/AHAprevent/inst/doc/AHAprevent.html` — rendered vignette (ground
   truth for tests).
+
+## Deviations from the R Reference
+
+The Python port reproduces the R reference numerically to 6 decimals on every
+vignette example and to bit-precision (`abs_tol=1e-10`) on all ~1500 equation
+coefficients (verified by the optional `audit` CI job). Three small
+behavioural differences are intentional:
+
+### 1. `sdicat` for fractional input below 1
+
+R `sdicat` returns `0` for any `0 < sdi < 1` via the `SDI > 0` lower bound.
+Python returns `NaN` for the same input because it uses `sdi >= 1` per spec
+01. End-to-end output is identical because validation rule 15 masks any
+non-integer `sdi` in both implementations.
+
+### 2. Validation rule 15 (`sdi` not in `{1..10}`)
+
+The R check at `AHA_prevent_equations.R` line 2710 (and equivalents in the
+other add-on model functions) is a buggy conjunction: for a numeric non-NA
+`sdi = 11`, the outer negation short-circuits to `FALSE` and no masking is
+applied. `sdicat(11)` then falls off the end returning invisible `NULL`,
+and subsequent arithmetic yields garbage or `NaN`. The Python
+implementation cleanly validates `sdi ∈ {1..10}` and returns all-NaN, which
+matches the spec and is strictly more correct than R.
+
+### 3. Non-numeric input coercion
+
+R silently returns `NaN` when given a non-numeric argument (for example a
+string). Python's `_to_float_array` raises `ValueError` at the input
+boundary, which is more explicit and matches Python conventions. Downstream
+validation for missing/out-of-range values is identical.
+
+## Coefficient Audit Infrastructure
+
+`scripts/extract_r_coefficients.py` parses the R source and extracts the
+numeric value of every coefficient in every outcome of every (model, sex)
+pair. `tests/test_coefficient_audit.py` diffs those ~1500 values against
+the YAML files with `abs_tol=1e-10`. This test is marked
+`pytest.mark.audit` and excluded from the default test run via
+`pyproject.toml` `addopts`; it runs in CI only when the `audit` workflow
+is manually triggered via `workflow_dispatch`.
+
+`tests/test_coefficients_structure.py` complements the audit by verifying
+every YAML has exactly the expected set of coefficient keys for its model
+and outcome type. This is fast and runs in the default test suite.

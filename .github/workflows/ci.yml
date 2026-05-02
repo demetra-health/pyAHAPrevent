@@ -116,3 +116,25 @@ jobs:
           assert abs(r["prevent_base_10yr_CVD"] - 3.37941) < 1e-4, r
           print("OK", r)
           PY
+
+  # Optional coefficient audit: parses the R source and diffs every
+  # coefficient against the YAML files. Runs only when manually triggered
+  # via the GitHub Actions "Run workflow" button. Does not block PRs.
+  audit:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: R-vs-YAML coefficient audit
+        run: pytest tests/ -m audit -v
