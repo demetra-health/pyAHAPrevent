@@ -75,26 +75,26 @@
   age: 0.437377
   age_sq: -0.104443
   nonhdl: 0.0812573
-  hdl: -0.1031778
-  sbp_low: -0.1990714
-  sbp_high: 0.2715816
-  dm: 0.4754637
-  smoking: 0.2069672
-  egfr_low: 0.0331103
-  egfr_high: 0.0540474
-  bptreat: 0.2189911
-  statin: -0.0331044
-  bptreat_sbp: -0.04534
-  statin_nonhdl: 0.1214535
-  age_nonhdl: -0.0483995
-  age_hdl: 0.0178997
-  age_sbp: -0.1059324
-  age_dm: -0.2492861
-  age_smoking: -0.1561543
-  age_egfr: -0.1012429
-  sdi_term1: 0.0256704
-  sdi_term2: 0.1887637
-  sdi_missing: 0.089241
+  hdl: -0.1069199
+  sbp_low: -0.2786727
+  sbp_high: 0.2729256
+  dm: 0.5279006
+  smoking: 0.1878949
+  egfr_low: 0.0866569
+  egfr_high: 0.0594948
+  bptreat: 0.2028246
+  statin: -0.0308404
+  bptreat_sbp: -0.0283679
+  statin_nonhdl: 0.1439353
+  age_nonhdl: -0.0510854
+  age_hdl: 0.0150236
+  age_sbp: -0.1095448
+  age_dm: -0.2561109
+  age_smoking: -0.1282945
+  age_egfr: -0.1011023
+  sdi_term1: 0.0314626
+  sdi_term2: 0.2003953
+  sdi_missing: 0.0927451
 
 30yr_ASCVD:
   intercept: -1.836632
