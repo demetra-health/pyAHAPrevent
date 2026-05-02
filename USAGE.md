@@ -1,0 +1,186 @@
+# Usage Guide
+
+## Installation
+
+```bash
+pip install pyahaprevent
+```
+
+Or for development:
+
+```bash
+pip install -e ".[dev]"
+```
+
+## Quick Start
+
+```python
+from pyahaprevent import prevent_base
+
+# Calculate 10-year and 30-year cardiovascular risk
+result = prevent_base(
+    sex=0,       # 0 = male, 1 = female
+    age=50,      # years (30-79)
+    tc=200,      # total cholesterol (mg/dL)
+    hdl=50,      # HDL cholesterol (mg/dL)
+    sbp=120,     # systolic blood pressure (mmHg)
+    dm=0,        # diabetes status (0 = no, 1 = yes)
+    smoking=0,   # smoking status (0 = no, 1 = yes)
+    bmi=25,      # body mass index (kg/m²)
+    egfr=90,     # estimated GFR (mL/min/1.73m²)
+    bptreat=0,   # BP treatment (0 = no, 1 = yes)
+    statin=0,    # statin use (0 = no, 1 = yes)
+)
+
+print(result)
+```
+
+Output:
+```
+   prevent_base_10yr_CVD  prevent_base_10yr_ASCVD  prevent_base_10yr_HF  ...
+0                2.739015              1.853598              0.986375  ...
+```
+
+## Output Format
+
+All functions return a `pandas.DataFrame` with 6 columns:
+
+| Column | Description |
+|--------|-------------|
+| `{model}_10yr_CVD` | 10-year Total CVD risk (%) |
+| `{model}_10yr_ASCVD` | 10-year ASCVD risk (%) |
+| `{model}_10yr_HF` | 10-year Heart Failure risk (%) |
+| `{model}_30yr_CVD` | 30-year Total CVD risk (%) |
+| `{model}_30yr_ASCVD` | 30-year ASCVD risk (%) |
+| `{model}_30yr_HF` | 30-year Heart Failure risk (%) |
+
+## Input Types
+
+All parameters accept:
+- Python `int` or `float` scalars
+- Python `list` of numbers
+- `numpy.ndarray`
+- `pandas.Series`
+
+```python
+# Scalar inputs
+result = prevent_base(sex=0, age=50, ...)
+
+# Array inputs (vectorized)
+result = prevent_base(
+    sex=[0, 1, 0],
+    age=[50, 55, 60],
+    tc=[200, 210, 220],
+    ...
+)
+```
+
+## Model Variants
+
+### Base Model (11 parameters)
+
+```python
+from pyahaprevent import prevent_base
+
+result = prevent_base(
+    sex=0, age=50, tc=200, hdl=50, sbp=120,
+    dm=0, smoking=0, bmi=25, egfr=90, bptreat=0, statin=0
+)
+```
+
+### Full Model (14 parameters)
+
+Includes UACR, HbA1c, and SDI:
+
+```python
+from pyahaprevent import prevent_full
+
+result = prevent_full(
+    sex=0, age=50, tc=200, hdl=50, sbp=120,
+    dm=0, smoking=0, bmi=25, egfr=90, bptreat=0, statin=0,
+    uacr=10,    # urine albumin-creatinine ratio (mg/g)
+    hba1c=5.5,  # hemoglobin A1c (%)
+    sdi=5       # Social Deprivation Index decile (1-10)
+)
+```
+
+### UACR Model (12 parameters)
+
+```python
+from pyahaprevent import prevent_uacr
+
+result = prevent_uacr(
+    sex=0, age=50, tc=200, hdl=50, sbp=120,
+    dm=0, smoking=0, bmi=25, egfr=90, bptreat=0, statin=0,
+    uacr=10  # urine albumin-creatinine ratio (mg/g)
+)
+```
+
+### HbA1c Model (12 parameters)
+
+```python
+from pyahaprevent import prevent_hba1c
+
+result = prevent_hba1c(
+    sex=0, age=50, tc=200, hdl=50, sbp=120,
+    dm=0, smoking=0, bmi=25, egfr=90, bptreat=0, statin=0,
+    hba1c=5.5  # hemoglobin A1c (%)
+)
+```
+
+### SDI Model (12 parameters)
+
+```python
+from pyahaprevent import prevent_sdi
+
+result = prevent_sdi(
+    sex=0, age=50, tc=200, hdl=50, sbp=120,
+    dm=0, smoking=0, bmi=25, egfr=90, bptreat=0, statin=0,
+    sdi=5  # Social Deprivation Index decile (1-10)
+)
+```
+
+## Missing Values
+
+Python `None` and `float('nan')` are treated as missing values:
+
+```python
+import numpy as np
+
+# Missing HDL and statin - CVD/ASCVD will be NaN, HF will compute
+result = prevent_base(
+    sex=0, age=50, tc=200, hdl=np.nan, sbp=120,
+    dm=0, smoking=0, bmi=25, egfr=90, bptreat=0, statin=np.nan
+)
+
+# Missing BMI - HF will be NaN, CVD/ASCVD will compute
+result = prevent_base(
+    sex=0, age=50, tc=200, hdl=50, sbp=120,
+    dm=0, smoking=0, bmi=np.nan, egfr=90, bptreat=0, statin=0
+)
+```
+
+For add-on models (UACR, HbA1c, SDI, Full), missing optional parameters use the "missing" coefficients per the spec.
+
+## Parameter Reference
+
+| Parameter | Type | Range | Description |
+|-----------|------|-------|-------------|
+| `sex` | int | 0, 1 | Sex (0=male, 1=female) |
+| `age` | int/float | 30-79 | Age in years |
+| `tc` | int/float | - | Total cholesterol (mg/dL) |
+| `hdl` | int/float | - | HDL cholesterol (mg/dL) |
+| `sbp` | int/float | - | Systolic blood pressure (mmHg) |
+| `dm` | int | 0, 1 | Diabetes status (0=no, 1=yes) |
+| `smoking` | int | 0, 1 | Smoking status (0=no, 1=yes) |
+| `bmi` | int/float | - | Body mass index (kg/m²) |
+| `egfr` | int/float | - | Estimated GFR (mL/min/1.73m²) |
+| `bptreat` | int | 0, 1 | BP treatment (0=no, 1=yes) |
+| `statin` | int | 0, 1 | Statin use (0=no, 1=yes) |
+| `uacr` | int/float | - | Urine albumin-creatinine ratio (mg/g) |
+| `hba1c` | int/float | - | Hemoglobin A1c (%) |
+| `sdi` | int | 1-10 | Social Deprivation Index decile |
+
+## Reference
+
+Khan et al. (2024) "Development and Validation of the American Heart Association Predicting Risk of Cardiovascular Disease EVENTs (PREVENT) Equations." *Circulation*, 149(6), 430-449.
