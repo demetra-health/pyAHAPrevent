@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/coverage.svg'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '.github/coverage.svg'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: ruff check pyahaprevent/ tests/
+
+      - name: Check formatting
+        run: ruff format --check pyahaprevent/ tests/
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run tests with coverage
+        run: |
+          pytest tests/ -v --cov=pyahaprevent --cov-report=term-missing --cov-report=xml --cov-report=html
+
+      - name: Generate coverage badge
+        if: matrix.python-version == '3.12' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          mkdir -p .github
+          COVERAGE_PCT=$(grep -oP 'line-rate="\K[^"]+' coverage.xml | head -1 | awk '{printf "%.0f", $1 * 100}')
+          if [ "$COVERAGE_PCT" -lt 50 ]; then
+            COLOR="red"
+          elif [ "$COVERAGE_PCT" -lt 75 ]; then
+            COLOR="yellow"
+          else
+            COLOR="success"
+          fi
+          curl -s -o .github/coverage.svg "https://img.shields.io/badge/Coverage-${COVERAGE_PCT}%25-${COLOR}?style=flat"
+
+      - name: Upload coverage report
+        if: matrix.python-version == '3.12' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: htmlcov/
+          retention-days: 30
