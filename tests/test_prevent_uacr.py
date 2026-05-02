@@ -1,36 +1,36 @@
-"""Tests for prevent_uacr_single and prevent_uacr_batch functions."""
+"""Numerical tests for the base + UACR model against R vignette ground truth."""
+
+from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from pyahaprevent import prevent_uacr_single, prevent_uacr_batch
+from pyahaprevent import prevent_uacr_batch, prevent_uacr_single
+from tests.vignette_utils import (
+    assert_frames_close,
+    assert_series_close,
+    load_vignette,
+)
 
 
-class TestPreventUacrSingle:
-    """Tests for prevent_uacr_single returning Dict."""
+class TestPreventUacrVignette:
+    def test_single_matches_r(self):
+        inputs_df, expected_df = load_vignette("uacr")
+        row_inputs = inputs_df.iloc[0].to_dict()
+        result = prevent_uacr_single(**row_inputs)
+        assert_series_close(pd.Series(result), expected_df.iloc[0])
 
-    def test_uacr_model_input(self):
-        """Test uacr model with all parameters."""
-        result = prevent_uacr_single(
-            sex=1,
-            age=45,
-            tc=200,
-            hdl=60,
-            sbp=120,
-            dm=1,
-            smoking=0,
-            bmi=25,
-            egfr=95,
-            bptreat=0,
-            statin=0,
-            uacr=10,
-        )
-        assert isinstance(result, dict)
-        assert len(result) == 6
+    def test_batch_matches_r(self):
+        inputs_df, expected_df = load_vignette("uacr")
+        actual_df = prevent_uacr_batch(inputs_df)
+        assert_frames_close(actual_df, expected_df)
 
-    def test_uacr_missing_nan(self):
-        """Test uacr model with missing uacr."""
-        result = prevent_uacr_single(
+
+class TestPreventUacrMissingOptional:
+    def test_nan_uacr_produces_finite_output(self):
+        # With uacr=NaN, the missing-coefficient path is used, yielding a
+        # deterministic finite value for a valid patient.
+        r = prevent_uacr_single(
             sex=0,
             age=50,
             tc=220,
@@ -44,38 +44,29 @@ class TestPreventUacrSingle:
             statin=1,
             uacr=np.nan,
         )
-        assert isinstance(result, dict)
+        for v in r.values():
+            assert not pd.isna(v)
 
 
-class TestPreventUacrBatch:
-    """Tests for prevent_uacr_batch with DataFrame input."""
-
-    def test_batch_input(self):
-        """Test batch with DataFrame input."""
+class TestPreventUacrBatchSchema:
+    def test_missing_uacr_column_raises(self):
         df = pd.DataFrame(
             {
-                "sex": [1, 0],
-                "age": [45, 55],
-                "tc": [200, 240],
-                "hdl": [60, 50],
-                "sbp": [120, 140],
-                "dm": [1, 0],
-                "smoking": [0, 1],
-                "bmi": [25, 30],
-                "egfr": [95, 85],
-                "bptreat": [0, 1],
-                "statin": [0, 1],
-                "uacr": [10, 20],
+                "sex": [1],
+                "age": [45],
+                "tc": [200],
+                "hdl": [60],
+                "sbp": [120],
+                "dm": [1],
+                "smoking": [0],
+                "bmi": [25],
+                "egfr": [95],
+                "bptreat": [0],
+                "statin": [0],  # no uacr column
             }
         )
-        result = prevent_uacr_batch(df)
-        assert len(result) == 2
-
-    def test_batch_missing_columns(self):
-        """Test batch raises error for missing columns."""
-        df = pd.DataFrame({"sex": [1], "age": [45]})
         try:
             prevent_uacr_batch(df)
-            assert False, "Should have raised ValueError"
-        except ValueError as e:
-            assert "Missing required columns" in str(e)
+            assert False, "Expected ValueError"
+        except ValueError as exc:
+            assert "uacr" in str(exc)

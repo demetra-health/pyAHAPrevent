@@ -38,12 +38,12 @@ print(result)
 Output:
 ```python
 {
-    'prevent_base_10yr_CVD': 2.74,
-    'prevent_base_10yr_ASCVD': 1.85,
-    'prevent_base_10yr_HF': 0.99,
-    'prevent_base_30yr_CVD': 12.31,
-    'prevent_base_30yr_ASCVD': 9.87,
-    'prevent_base_30yr_HF': 4.52
+    'prevent_base_10yr_CVD': 2.7390,
+    'prevent_base_10yr_ASCVD': 1.8536,
+    'prevent_base_10yr_HF': 0.9864,
+    'prevent_base_30yr_CVD': 17.7563,
+    'prevent_base_30yr_ASCVD': 11.4541,
+    'prevent_base_30yr_HF': 7.9355
 }
 ```
 
@@ -204,22 +204,28 @@ For add-on models (UACR, HbA1c, SDI, Full), missing optional parameters use the 
 
 ## Parameter Reference
 
-| Parameter | Type | Range | Description |
-|-----------|------|-------|-------------|
-| `sex` | int | 0, 1 | Sex (0=male, 1=female) |
-| `age` | int/float | 30-79 | Age in years |
-| `tc` | int/float | - | Total cholesterol (mg/dL) |
-| `hdl` | int/float | - | HDL cholesterol (mg/dL) |
-| `sbp` | int/float | - | Systolic blood pressure (mmHg) |
-| `dm` | int | 0, 1 | Diabetes status (0=no, 1=yes) |
-| `smoking` | int | 0, 1 | Smoking status (0=no, 1=yes) |
-| `bmi` | int/float | - | Body mass index (kg/m²) |
-| `egfr` | int/float | - | Estimated GFR (mL/min/1.73m²) |
-| `bptreat` | int | 0, 1 | BP treatment (0=no, 1=yes) |
-| `statin` | int | 0, 1 | Statin use (0=no, 1=yes) |
-| `uacr` | int/float | - | Urine albumin-creatinine ratio (mg/g) |
-| `hba1c` | int/float | - | Hemoglobin A1c (%) |
-| `sdi` | int | 1-10 | Social Deprivation Index decile |
+| Parameter | Type | Valid range | Description |
+|-----------|------|-------------|-------------|
+| `sex` | int | {0, 1} | Sex (0=male, 1=female) |
+| `age` | int/float | [30, 79] | Age in years. Values in (59, 79] produce NaN for 30-year outputs. |
+| `tc` | int/float | [130, 320] | Total cholesterol (mg/dL). Invalid masks CVD/ASCVD. |
+| `hdl` | int/float | [20, 100] | HDL cholesterol (mg/dL). Invalid masks CVD/ASCVD. |
+| `sbp` | int/float | [90, 200] | Systolic blood pressure (mmHg). |
+| `dm` | int | {0, 1} | Diabetes status (0=no, 1=yes) |
+| `smoking` | int | {0, 1} | Smoking status (0=no, 1=yes) |
+| `bmi` | int/float | [18.5, 40) | Body mass index (kg/m²). Invalid masks HF. |
+| `egfr` | int/float | > 0 | Estimated GFR (mL/min/1.73m²) |
+| `bptreat` | int | {0, 1} | BP treatment (0=no, 1=yes) |
+| `statin` | int | {0, 1} | Statin use (0=no, 1=yes). Invalid masks CVD/ASCVD. |
+| `uacr` | int/float | ≥ 0, or NaN | Urine albumin-creatinine ratio (mg/g). NaN triggers missing-coefficient path. |
+| `hba1c` | int/float | > 0, or NaN | Hemoglobin A1c (%). NaN triggers missing-coefficient path. |
+| `sdi` | int | {1..10}, or NaN | Social Deprivation Index decile. NaN triggers missing-coefficient path. |
+
+Out-of-range or otherwise invalid inputs never raise an exception; they
+produce `NaN` in the affected output cells per the rules in
+[`specs/03-rewrite-plan.md`](specs/03-rewrite-plan.md). The only exception
+raised by this package is `ValueError` from `*_batch` when required
+DataFrame columns are missing.
 
 ## Reference
 

@@ -1,0 +1,2 @@
+sex,age,tc,hdl,sbp,dm,smoking,bmi,egfr,bptreat,statin,prevent_base_10yr_CVD,prevent_base_10yr_ASCVD,prevent_base_10yr_HF,prevent_base_30yr_CVD,prevent_base_30yr_ASCVD,prevent_base_30yr_HF
+1,45,200,60,120,1,0,25,95,0,0,3.37941,2.101978,1.698138,20.64996,11.99614,12.79447

@@ -1,0 +1,2 @@
+sex,age,tc,hdl,sbp,dm,smoking,bmi,egfr,bptreat,statin,uacr,prevent_uacr_10yr_CVD,prevent_uacr_10yr_ASCVD,prevent_uacr_10yr_HF,prevent_uacr_30yr_CVD,prevent_uacr_30yr_ASCVD,prevent_uacr_30yr_HF
+0,75,240,90,130,0,0,30,105,1,1,10,17.49271,10.52928,12.06778,,,

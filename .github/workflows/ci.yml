@@ -41,7 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.11', '3.12']
+        # Must cover every Python version declared in pyproject.toml classifiers.
+        python-version: ['3.9', '3.10', '3.11', '3.12']
 
     steps:
       - uses: actions/checkout@v4
@@ -81,3 +82,37 @@ jobs:
           name: coverage-report
           path: htmlcov/
           retention-days: 30
+
+  # Build a wheel/sdist and install it in a clean environment to catch packaging
+  # regressions (e.g. coefficient YAMLs not shipping with the wheel). The first
+  # rewrite missed this and only editable installs worked.
+  build-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+
+      - name: Install built wheel in a clean venv and smoke-test
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install --upgrade pip
+          /tmp/venv/bin/pip install dist/*.whl
+          /tmp/venv/bin/python - <<'PY'
+          from pyahaprevent import prevent_base_single
+          r = prevent_base_single(
+              sex=1, age=45, tc=200, hdl=60, sbp=120, dm=1,
+              smoking=0, bmi=25, egfr=95, bptreat=0, statin=0,
+          )
+          # Reference value from R vignette.
+          assert abs(r["prevent_base_10yr_CVD"] - 3.37941) < 1e-4, r
+          print("OK", r)
+          PY

@@ -1,16 +1,38 @@
-"""Tests for prevent_base_single and prevent_base_batch functions."""
+"""Numerical tests for the base model against the R vignette ground truth."""
+
+from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from pyahaprevent import prevent_base_single, prevent_base_batch
+from pyahaprevent import prevent_base_batch, prevent_base_single
+from tests.vignette_utils import (
+    assert_frames_close,
+    assert_series_close,
+    load_vignette,
+)
 
 
-class TestPreventBaseSingle:
-    """Tests for prevent_base_single returning Dict."""
+class TestPreventBaseVignette:
+    """Verify base-model predictions match R vignette output to rtol=1e-4."""
 
-    def test_female_example(self):
-        """Test case with female patient."""
+    def test_single_matches_r(self):
+        inputs_df, expected_df = load_vignette("base")
+        row_inputs = inputs_df.iloc[0].to_dict()
+        result = prevent_base_single(**row_inputs)
+        actual = pd.Series(result)
+        assert_series_close(actual, expected_df.iloc[0])
+
+    def test_batch_matches_r(self):
+        inputs_df, expected_df = load_vignette("base")
+        actual_df = prevent_base_batch(inputs_df)
+        assert_frames_close(actual_df, expected_df)
+
+
+class TestPreventBaseReturnShape:
+    """Basic contract checks."""
+
+    def test_single_returns_dict_with_6_keys(self):
         result = prevent_base_single(
             sex=1,
             age=45,
@@ -25,78 +47,29 @@ class TestPreventBaseSingle:
             statin=0,
         )
         assert isinstance(result, dict)
-        assert len(result) == 6
-        assert all(not pd.isna(val) for val in result.values())
+        assert set(result.keys()) == {
+            "prevent_base_10yr_CVD",
+            "prevent_base_10yr_ASCVD",
+            "prevent_base_10yr_HF",
+            "prevent_base_30yr_CVD",
+            "prevent_base_30yr_ASCVD",
+            "prevent_base_30yr_HF",
+        }
 
-    def test_male_example(self):
-        """Test case with male patient."""
-        result = prevent_base_single(
-            sex=0,
-            age=50,
-            tc=220,
-            hdl=50,
-            sbp=130,
-            dm=0,
-            smoking=1,
-            bmi=30,
-            egfr=85,
-            bptreat=1,
-            statin=0,
-        )
-        assert isinstance(result, dict)
-        assert len(result) == 6
-
-
-class TestPreventBaseBatch:
-    """Tests for prevent_base_batch with DataFrame input."""
-
-    def test_batch_input(self):
-        """Test batch with DataFrame input."""
-        df = pd.DataFrame(
-            {
-                "sex": [1, 0, 1],
-                "age": [45, 50, 55],
-                "tc": [200, 220, 240],
-                "hdl": [60, 50, 55],
-                "sbp": [120, 130, 140],
-                "dm": [1, 0, 1],
-                "smoking": [0, 1, 0],
-                "bmi": [25, 30, 28],
-                "egfr": [95, 85, 75],
-                "bptreat": [0, 1, 0],
-                "statin": [0, 1, 0],
-            }
-        )
-        result = prevent_base_batch(df)
-        assert len(result) == 3
-        assert all(
-            col in result.columns
-            for col in [
-                "prevent_base_10yr_CVD",
-                "prevent_base_10yr_ASCVD",
-                "prevent_base_10yr_HF",
-                "prevent_base_30yr_CVD",
-                "prevent_base_30yr_ASCVD",
-                "prevent_base_30yr_HF",
-            ]
-        )
-
-    def test_batch_missing_columns(self):
-        """Test batch raises error for missing columns."""
+    def test_batch_raises_on_missing_columns(self):
         df = pd.DataFrame({"sex": [1], "age": [45]})
         try:
             prevent_base_batch(df)
-            assert False, "Should have raised ValueError"
-        except ValueError as e:
-            assert "Missing required columns" in str(e)
+            assert False, "Expected ValueError"
+        except ValueError as exc:
+            assert "Missing required columns" in str(exc)
 
 
 class TestPreventBaseMissingValues:
-    """Tests for prevent_base_single with missing values."""
+    """Verify spec-01 §7 NaN propagation for missing inputs."""
 
-    def test_missing_bmi_hf_nan(self):
-        """Test case with missing BMI - HF should be NaN."""
-        result = prevent_base_single(
+    def test_missing_bmi_returns_nan_for_hf(self):
+        r = prevent_base_single(
             sex=1,
             age=39,
             tc=190,
@@ -109,14 +82,13 @@ class TestPreventBaseMissingValues:
             bptreat=0,
             statin=0,
         )
-        assert pd.isna(result["prevent_base_10yr_HF"])
-        assert pd.isna(result["prevent_base_30yr_HF"])
-        assert not pd.isna(result["prevent_base_10yr_CVD"])
-        assert not pd.isna(result["prevent_base_10yr_ASCVD"])
+        assert pd.isna(r["prevent_base_10yr_HF"])
+        assert pd.isna(r["prevent_base_30yr_HF"])
+        assert not pd.isna(r["prevent_base_10yr_CVD"])
+        assert not pd.isna(r["prevent_base_10yr_ASCVD"])
 
-    def test_missing_hdl_statin_cvd_ascvd_nan(self):
-        """Test case with missing HDL/statin - CVD/ASCVD should be NaN."""
-        result = prevent_base_single(
+    def test_missing_hdl_statin_returns_nan_for_cvd_ascvd(self):
+        r = prevent_base_single(
             sex=0,
             age=58,
             tc=230,
@@ -129,9 +101,12 @@ class TestPreventBaseMissingValues:
             bptreat=1,
             statin=np.nan,
         )
-        assert pd.isna(result["prevent_base_10yr_CVD"])
-        assert pd.isna(result["prevent_base_10yr_ASCVD"])
-        assert pd.isna(result["prevent_base_30yr_CVD"])
-        assert pd.isna(result["prevent_base_30yr_ASCVD"])
-        assert not pd.isna(result["prevent_base_10yr_HF"])
-        assert not pd.isna(result["prevent_base_30yr_HF"])
+        for col in (
+            "prevent_base_10yr_CVD",
+            "prevent_base_10yr_ASCVD",
+            "prevent_base_30yr_CVD",
+            "prevent_base_30yr_ASCVD",
+        ):
+            assert pd.isna(r[col])
+        assert not pd.isna(r["prevent_base_10yr_HF"])
+        assert not pd.isna(r["prevent_base_30yr_HF"])

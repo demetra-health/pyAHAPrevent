@@ -1,36 +1,34 @@
-"""Tests for prevent_hba1c_single and prevent_hba1c_batch functions."""
+"""Numerical tests for the base + HbA1c model against R vignette ground truth."""
+
+from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from pyahaprevent import prevent_hba1c_single, prevent_hba1c_batch
+from pyahaprevent import prevent_hba1c_batch, prevent_hba1c_single
+from tests.vignette_utils import (
+    assert_frames_close,
+    assert_series_close,
+    load_vignette,
+)
 
 
-class TestPreventHba1cSingle:
-    """Tests for prevent_hba1c_single returning Dict."""
+class TestPreventHba1cVignette:
+    def test_single_matches_r(self):
+        inputs_df, expected_df = load_vignette("hba1c")
+        row_inputs = inputs_df.iloc[0].to_dict()
+        result = prevent_hba1c_single(**row_inputs)
+        assert_series_close(pd.Series(result), expected_df.iloc[0])
 
-    def test_hba1c_model_input(self):
-        """Test hba1c model with all parameters."""
-        result = prevent_hba1c_single(
-            sex=1,
-            age=45,
-            tc=200,
-            hdl=60,
-            sbp=120,
-            dm=1,
-            smoking=0,
-            bmi=25,
-            egfr=95,
-            bptreat=0,
-            statin=0,
-            hba1c=5.5,
-        )
-        assert isinstance(result, dict)
-        assert len(result) == 6
+    def test_batch_matches_r(self):
+        inputs_df, expected_df = load_vignette("hba1c")
+        actual_df = prevent_hba1c_batch(inputs_df)
+        assert_frames_close(actual_df, expected_df)
 
-    def test_hba1c_missing_nan(self):
-        """Test hba1c model with missing hba1c."""
-        result = prevent_hba1c_single(
+
+class TestPreventHba1cMissingOptional:
+    def test_nan_hba1c_produces_finite_output(self):
+        r = prevent_hba1c_single(
             sex=0,
             age=50,
             tc=220,
@@ -44,38 +42,5 @@ class TestPreventHba1cSingle:
             statin=1,
             hba1c=np.nan,
         )
-        assert isinstance(result, dict)
-
-
-class TestPreventHba1cBatch:
-    """Tests for prevent_hba1c_batch with DataFrame input."""
-
-    def test_batch_input(self):
-        """Test batch with DataFrame input."""
-        df = pd.DataFrame(
-            {
-                "sex": [1, 0],
-                "age": [45, 55],
-                "tc": [200, 240],
-                "hdl": [60, 50],
-                "sbp": [120, 140],
-                "dm": [1, 0],
-                "smoking": [0, 1],
-                "bmi": [25, 30],
-                "egfr": [95, 85],
-                "bptreat": [0, 1],
-                "statin": [0, 1],
-                "hba1c": [5.5, 6.5],
-            }
-        )
-        result = prevent_hba1c_batch(df)
-        assert len(result) == 2
-
-    def test_batch_missing_columns(self):
-        """Test batch raises error for missing columns."""
-        df = pd.DataFrame({"sex": [1], "age": [45]})
-        try:
-            prevent_hba1c_batch(df)
-            assert False, "Should have raised ValueError"
-        except ValueError as e:
-            assert "Missing required columns" in str(e)
+        for v in r.values():
+            assert not pd.isna(v)

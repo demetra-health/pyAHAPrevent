@@ -1,0 +1,2 @@
+sex,age,tc,hdl,sbp,dm,smoking,bmi,egfr,bptreat,statin,hba1c,prevent_hba1c_10yr_CVD,prevent_hba1c_10yr_ASCVD,prevent_hba1c_10yr_HF,prevent_hba1c_30yr_CVD,prevent_hba1c_30yr_ASCVD,prevent_hba1c_30yr_HF
+1,39,190,50,110,1,0,,120,0,0,8,2.040985,1.256887,,13.27384,7.310118,
