@@ -1,7 +1,6 @@
 """Tests for validation module."""
 
 
-
 class TestValidation:
     """Validation tests placeholder.
 
