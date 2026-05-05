@@ -45,7 +45,7 @@ in the same column schema as the existing `tests/data/`.
 | `tests/new_data/test_data_hba1c.csv` | Generated | 5 rows |
 | `tests/new_data/test_data_sdi.csv`   | Generated | 5 rows |
 | `tests/new_data/test_data_full.csv`  | Generated | 10 rows |
-| `tests/new_data/MANIFEST.json`      | Generated | Records pinned SHA, R + package versions, per-CSV row counts and SHA256 |
+| `tests/new_data/MANIFEST.json`      | Generated | Records pinned upstream SHA, AHAprevent package version, per-CSV row counts and SHA256 |
 | `tests/new_data/README.md`          | Create | Provenance, schema, coverage, drift-detection recipe |
 
 Untouched: `tests/data/` (existing CSVs), all `tests/test_*.py`,
@@ -131,7 +131,6 @@ Identical to existing `tests/data/` CSVs so a future loader can reuse
   "upstream_repo": "AHA-DS-Analytics/PREVENT",
   "upstream_commit_sha": "f2d830a48be83f030f2221e3e12404c16ba4b8ef",
   "package_version": "<filled by script>",
-  "r_version": "<filled by script>",
   "files": {
     "test_data_base.csv":  { "rows": 5,  "sha256": "<filled>" },
     "test_data_uacr.csv":  { "rows": 5,  "sha256": "<filled>" },
@@ -457,7 +456,6 @@ SHA. Reproducibility requires read access to the private upstream repo
     upstream_repo       = "AHA-DS-Analytics/PREVENT",
     upstream_commit_sha = PINNED_SHA,
     package_version     = as.character(packageVersion("AHAprevent")),
-    r_version           = paste(R.version$major, R.version$minor, sep = "."),
     files               = files_block
   )
 
@@ -618,7 +616,7 @@ SHA. Reproducibility requires read access to the private upstream repo
   | `test_data_hba1c.csv` | 5  | HbA1c-addon parity |
   | `test_data_sdi.csv`   | 5  | SDI-addon parity |
   | `test_data_full.csv`  | 10 | full model (all 3 addons) parity |
-  | `MANIFEST.json`      | –  | pinned upstream SHA, R / package versions, per-CSV SHA256 |
+  | `MANIFEST.json`      | –  | pinned upstream SHA, AHAprevent package version, per-CSV SHA256 |
 
   Each CSV has all input columns followed by six output columns
   (`prevent_<variant>_{10,30}yr_{CVD,ASCVD,HF}`). Empty cell = NaN

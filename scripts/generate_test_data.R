@@ -88,7 +88,7 @@ base_inputs$hdl[4] <- NA_integer_
 base_inputs$bmi[5] <- NA_real_
 
 # test_data_uacr.csv (5 rows)
-# - rows 1: fully valid (random)
+# - row 1: fully valid (random)
 # - row 2: rule 3 (age forced to 60 -> 30yr NaN)
 # - row 3: rule 13 missing-coef path (UACR forced to NA)
 # - row 4: rule 3 (age forced to 70 -> 30yr NaN)
@@ -217,8 +217,7 @@ manifest <- list(
   upstream_repo       = "AHA-DS-Analytics/PREVENT",
   upstream_commit_sha = PINNED_SHA,
   package_version     = as.character(packageVersion("AHAprevent")),
-  r_version           = paste(R.version$major, R.version$minor, sep = "."),
-  files                = files_block
+  files               = files_block
 )
 
 manifest_path <- file.path(OUT_DIR, "MANIFEST.json")

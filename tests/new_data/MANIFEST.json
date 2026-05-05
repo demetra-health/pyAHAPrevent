@@ -2,7 +2,6 @@
   "upstream_repo": "AHA-DS-Analytics/PREVENT",
   "upstream_commit_sha": "f2d830a48be83f030f2221e3e12404c16ba4b8ef",
   "package_version": "1.0.0",
-  "r_version": "4.5.2",
   "files": {
     "test_data_base.csv": {
       "rows": 5,

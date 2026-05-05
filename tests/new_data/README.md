@@ -32,7 +32,7 @@
 | `test_data_hba1c.csv` | 5  | HbA1c-addon parity |
 | `test_data_sdi.csv`   | 5  | SDI-addon parity |
 | `test_data_full.csv`  | 10 | full model (all 3 addons) parity |
-| `MANIFEST.json`      | –  | pinned upstream SHA, R / package versions, per-CSV SHA256 |
+| `MANIFEST.json`      | –  | pinned upstream SHA, AHAprevent package version, per-CSV SHA256 |
 
 Each CSV has all input columns followed by six output columns
 (`prevent_<variant>_{10,30}yr_{CVD,ASCVD,HF}`). Empty cell = NaN
@@ -67,7 +67,7 @@ HDL 35–75, BMI 22–35, eGFR 60–110, UACR 5–60, HbA1c 5.0–7.5, SDI
 
 The generator is
 [scripts/generate_test_data.R](../../scripts/generate_test_data.R).
-Inputs are hard-coded and deterministic; outputs are deterministic
+Inputs are seeded-random and deterministic; outputs are deterministic
 given the pinned upstream commit. The manifest contains no
 timestamps, so re-running the generator on the same pinned SHA
 produces bit-identical CSVs **and** a bit-identical `MANIFEST.json`.
