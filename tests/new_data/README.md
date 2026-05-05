@@ -2,16 +2,21 @@
 
 ## Provenance
 
-- **Inputs**: synthetic patient profiles authored fresh for this
-  project. No values are copied from the existing
-  [tests/data/](../data/) CSVs, the upstream R vignette, or any
-  artifact under [references/](../../references/).
+- **Inputs**: seeded-random patient profiles produced by
+  [scripts/generate_test_data.R](../../scripts/generate_test_data.R).
+  Each input column is sampled independently from documented
+  adult-population ranges (see "Coverage" below); a small number of
+  rows per CSV are then mutated post-hoc to inject specific
+  partial-NaN triggers. Seeds are fixed integers, so anyone can re-run
+  the script and audit that no values are copied from
+  [tests/data/](../data/), the upstream R vignette, or any artifact
+  under [references/](../../references/).
 - **Outputs**: numerical results from running the upstream
   `AHAprevent` R package
   ([`AHA-DS-Analytics/PREVENT`](https://github.com/AHA-DS-Analytics/PREVENT))
-  as a black-box oracle on the synthetic inputs. Numerical outputs
-  are facts, not derivative work, so this dataset is unconstrained
-  by the GPL-3 licence on the upstream R package.
+  as a black-box oracle on those inputs. Numerical outputs are facts,
+  not derivative work, so this dataset is unconstrained by the GPL-3
+  licence on the upstream R package.
 - **Why a parallel directory** (rather than replacing
   [tests/data/](../data/)): the existing CSVs are derived from the
   GPL-3 R vignette HTML and are kept untouched for the current
@@ -22,11 +27,11 @@
 
 | File | Rows | Purpose |
 |---|---|---|
-| `vignette_base.csv`  | 5  | base model parity (no addons) |
-| `vignette_uacr.csv`  | 5  | UACR-addon parity |
-| `vignette_hba1c.csv` | 5  | HbA1c-addon parity |
-| `vignette_sdi.csv`   | 5  | SDI-addon parity |
-| `vignette_full.csv`  | 10 | full model (all 3 addons) parity |
+| `test_data_base.csv`  | 5  | base model parity (no addons) |
+| `test_data_uacr.csv`  | 5  | UACR-addon parity |
+| `test_data_hba1c.csv` | 5  | HbA1c-addon parity |
+| `test_data_sdi.csv`   | 5  | SDI-addon parity |
+| `test_data_full.csv`  | 10 | full model (all 3 addons) parity |
 | `MANIFEST.json`      | –  | pinned upstream SHA, R / package versions, per-CSV SHA256 |
 
 Each CSV has all input columns followed by six output columns
@@ -61,7 +66,7 @@ HDL 35–75, BMI 22–35, eGFR 60–110, UACR 5–60, HbA1c 5.0–7.5, SDI
 ## Reproducibility
 
 The generator is
-[scripts/regenerate_vignette_csvs.R](../../scripts/regenerate_vignette_csvs.R).
+[scripts/generate_test_data.R](../../scripts/generate_test_data.R).
 Inputs are hard-coded and deterministic; outputs are deterministic
 given the pinned upstream commit. The manifest contains no
 timestamps, so re-running the generator on the same pinned SHA
@@ -82,7 +87,7 @@ git -C /tmp/aha_prevent_upstream \
 R CMD INSTALL /tmp/aha_prevent_upstream/R/AHAprevent_1.0.0.tar.gz
 
 # 2. Re-run the generator.
-Rscript scripts/regenerate_vignette_csvs.R
+Rscript scripts/generate_test_data.R
 
 # 3. Diff.
 git diff tests/new_data/
@@ -93,7 +98,7 @@ git diff tests/new_data/
   (R install corruption, helper-package mismatch, etc.).
 - **Non-empty diff after deliberately bumping the pinned SHA** =
   expected upstream change. Review row-by-row, then update the pinned
-  SHA in [scripts/regenerate_vignette_csvs.R](../../scripts/regenerate_vignette_csvs.R)
+  SHA in [scripts/generate_test_data.R](../../scripts/generate_test_data.R)
   and commit the new CSVs as a deliberate dataset bump.
 
 ## Follow-up

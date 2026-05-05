@@ -39,12 +39,12 @@ in the same column schema as the existing `tests/data/`.
 
 | File | Action | Purpose |
 |---|---|---|
-| `scripts/regenerate_vignette_csvs.R` | Create | Sole generator: defines synthetic inputs, calls R `prevent_*()` functions, writes CSVs + manifest |
-| `tests/new_data/vignette_base.csv`  | Generated | 5 rows |
-| `tests/new_data/vignette_uacr.csv`  | Generated | 5 rows |
-| `tests/new_data/vignette_hba1c.csv` | Generated | 5 rows |
-| `tests/new_data/vignette_sdi.csv`   | Generated | 5 rows |
-| `tests/new_data/vignette_full.csv`  | Generated | 10 rows |
+| `scripts/generate_test_data.R` | Create | Sole generator: defines synthetic inputs, calls R `prevent_*()` functions, writes CSVs + manifest |
+| `tests/new_data/test_data_base.csv`  | Generated | 5 rows |
+| `tests/new_data/test_data_uacr.csv`  | Generated | 5 rows |
+| `tests/new_data/test_data_hba1c.csv` | Generated | 5 rows |
+| `tests/new_data/test_data_sdi.csv`   | Generated | 5 rows |
+| `tests/new_data/test_data_full.csv`  | Generated | 10 rows |
 | `tests/new_data/MANIFEST.json`      | Generated | Records pinned SHA, R + package versions, per-CSV row counts and SHA256 |
 | `tests/new_data/README.md`          | Create | Provenance, schema, coverage, drift-detection recipe |
 
@@ -55,82 +55,55 @@ Untouched: `tests/data/` (existing CSVs), all `tests/test_*.py`,
 
 ## 3. Patient input plan (30 rows)
 
-Every CSV mixes fully-valid patients with partial-NaN cases that
-exercise specific masking rules audited in
-[pyahaprevent/validation.py](../pyahaprevent/validation.py). Each
-partial-NaN row deviates in a **single** input only, so any resulting
-NaN pattern is attributable. Both sexes appear in every CSV. Three age
-bands appear across the dataset (~40s, ~50s, ~60s/70s).
+Inputs are produced by **seeded-random sampling** from documented
+adult-population ranges, with **post-hoc NaN/age injection** at fixed
+row indices to exercise specific validation rules. The whole pipeline
+is deterministic: the same seeds give the same inputs on every machine,
+so anyone can re-run the script and audit that we did not memorise any
+upstream values.
 
-Plausibility ranges for fully-valid rows: SBP 110–160, TC 150–280,
-HDL 35–75, BMI 22–35, eGFR 60–110, UACR 5–60, HbA1c 5.0–7.5, SDI 1–10.
+The base sampler `sample_valid_patients(n)` (defined in
+[scripts/generate_test_data.R](../scripts/generate_test_data.R))
+draws each input column independently from these ranges:
 
-### 3.1 `vignette_base.csv` (5 rows)
+- `sex`, `dm`, `smoking`, `bptreat`, `statin`: uniform on `{0, 1}`
+- `age`: uniform integer in `[30, 59]` — restricted so callers can
+  apply rule-3 triggers (`age >= 60`) post-hoc without ambiguity
+- `tc`: uniform integer in `[150, 280]`
+- `hdl`: uniform integer in `[35, 75]`
+- `sbp`: uniform integer in `[110, 160]`
+- `bmi`: uniform real in `[22, 35]`, rounded to 1 dp
+- `egfr`: uniform integer in `[60, 110]`
 
-| row | purpose | sex | age | tc | hdl | sbp | dm | smoking | bmi | egfr | bptreat | statin | expected NaN pattern |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | valid F mid low-risk     | 1 | 45 | 180 | 60 | 118 | 0 | 0 | 24 | 95 | 0 | 0 | none |
-| 2 | valid M older higher-risk | 0 | 58 | 240 | 42 | 142 | 1 | 1 | 30 | 75 | 1 | 1 | none |
-| 3 | rule 3: age band → 30yr NaN | 0 | 65 | 200 | 50 | 130 | 0 | 0 | 27 | 85 | 0 | 0 | 30yr_* NaN |
-| 4 | rule 5: HDL NaN → CVD/ASCVD NaN | 1 | 50 | 195 | NA | 122 | 0 | 0 | 25 | 90 | 0 | 0 | *_CVD, *_ASCVD NaN |
-| 5 | rule 12: BMI NaN → HF NaN | 1 | 47 | 210 | 55 | 125 | 1 | 0 | NA | 95 | 0 | 0 | *_HF NaN |
+Addon columns are sampled separately by each per-CSV block:
+`uacr ~ Uniform(5, 60)` (1 dp), `hba1c ~ Uniform(5.0, 7.5)` (1 dp),
+`sdi ~ Uniform on {1..10}`. All rule-trigger ranges (e.g. age `>= 60`,
+HDL out of `[20, 100]`, BMI out of `[18.5, 40)`) sit **outside** the
+sampler's ranges, so a "fully valid" sampled row never accidentally
+trips a rule.
 
-### 3.2 `vignette_uacr.csv` (5 rows)
+### Seeds and row plan
 
-Base columns + `uacr`.
+Each CSV uses its own integer seed (in the script as `SEED_BASE`,
+`SEED_UACR`, `SEED_HBA1C`, `SEED_SDI`, `SEED_FULL`). After sampling,
+the rows listed below are mutated post-hoc to inject the named
+trigger; every other row is left as sampled.
 
-| row | purpose | sex | age | uacr | other deviations | expected NaN |
-|---|---|---|---|---|---|---|
-| 1 | valid F low UACR  | 1 | 42 | 8  | – | none |
-| 2 | rule 3 (age 60): M high UACR | 0 | 60 | 45 | – | 30yr_* NaN |
-| 3 | rule 13 missing-coef path: UACR NaN | 1 | 50 | NA | – | none (uses missing-coef branch) |
-| 4 | rule 3: age 70 → 30yr NaN | 0 | 70 | 12 | – | 30yr_* NaN |
-| 5 | rule 12: BMI NaN → HF NaN | 1 | 55 | 20 | bmi=NA | *_HF NaN |
+| CSV | Rows | Post-hoc mutations |
+|---|---|---|
+| `test_data_base.csv`  | 5  | row 3: `age = 65` (rule 3); row 4: `hdl = NA` (rule 5); row 5: `bmi = NA` (rule 12) |
+| `test_data_uacr.csv`  | 5  | row 2: `age = 60` (rule 3); row 3: `uacr = NA` (rule 13 missing-coef path); row 4: `age = 70` (rule 3); row 5: `bmi = NA` (rule 12) |
+| `test_data_hba1c.csv` | 5  | row 2: `age = 62` (rule 3); row 3: `hba1c = NA` (rule 14 path); row 4: `tc = NA` (rule 4); row 5: `statin = NA` (rule 11) |
+| `test_data_sdi.csv`   | 5  | row 2: `age = 60` (rule 3); row 3: `sdi = NA` (rule 15 path); row 4: `hdl = NA` (rule 5); row 5: `age = 60` (rule 3) |
+| `test_data_full.csv`  | 10 | rows 1–4: untouched; row 5: `uacr = hba1c = sdi = NA` (rules 13–15 paths); row 6: `hdl = NA`; row 7: `tc = NA`; row 8: `bmi = NA`; row 9: `statin = NA`; row 10: `age = 72` (rule 3) |
 
-### 3.3 `vignette_hba1c.csv` (5 rows)
+Each post-hoc mutation deviates in a **single** input only (or three
+addons for the row that exercises rules 13+14+15 simultaneously), so
+any resulting NaN pattern is attributable to one rule.
 
-Base columns + `hba1c`.
-
-| row | purpose | sex | age | hba1c | other deviations | expected NaN |
-|---|---|---|---|---|---|---|
-| 1 | valid F | 1 | 40 | 5.4 | – | none |
-| 2 | rule 3 (age 62): M diabetic | 0 | 62 | 6.8 | dm=1, smoking=1, bptreat=1, statin=1 | 30yr_* NaN |
-| 3 | rule 14 missing-coef path: HbA1c NaN | 1 | 48 | NA | – | none |
-| 4 | rule 4: TC NaN → CVD/ASCVD NaN | 0 | 55 | 5.7 | tc=NA | *_CVD, *_ASCVD NaN |
-| 5 | rule 11: statin NaN → CVD/ASCVD NaN | 1 | 52 | 5.5 | statin=NA | *_CVD, *_ASCVD NaN |
-
-### 3.4 `vignette_sdi.csv` (5 rows)
-
-Base columns + `sdi`.
-
-| row | purpose | sex | age | sdi | other deviations | expected NaN |
-|---|---|---|---|---|---|---|
-| 1 | valid F low SDI  | 1 | 41 | 2  | – | none |
-| 2 | rule 3 (age 60): M high SDI | 0 | 60 | 8  | smoking=1, bptreat=1 | 30yr_* NaN |
-| 3 | rule 15 missing-coef path: SDI NaN | 1 | 50 | NA | – | none |
-| 4 | rule 5: HDL NaN → CVD/ASCVD NaN | 0 | 55 | 5  | hdl=NA | *_CVD, *_ASCVD NaN |
-| 5 | rule 3: age 60 → 30yr NaN | 1 | 60 | 4  | – | 30yr_* NaN |
-
-### 3.5 `vignette_full.csv` (10 rows)
-
-Base columns + `uacr`, `hba1c`, `sdi`.
-
-| row | purpose | sex | age | partial-NaN trigger | expected NaN |
-|---|---|---|---|---|---|
-| 1  | valid F young low-risk | 1 | 38 | – | none |
-| 2  | valid M young low-risk | 0 | 42 | – | none |
-| 3  | valid F mid mod-risk   | 1 | 55 | – | none |
-| 4  | valid M older high-risk | 0 | 58 | – | none |
-| 5  | all 3 addons NaN (rules 13+14+15 paths) | 1 | 50 | uacr=hba1c=sdi=NA | none |
-| 6  | rule 5: HDL NaN | 1 | 48 | hdl=NA | *_CVD, *_ASCVD NaN |
-| 7  | rule 4: TC NaN  | 0 | 53 | tc=NA | *_CVD, *_ASCVD NaN |
-| 8  | rule 12: BMI NaN | 1 | 45 | bmi=NA | *_HF NaN |
-| 9  | rule 11: statin NaN | 0 | 50 | statin=NA | *_CVD, *_ASCVD NaN |
-| 10 | rule 3: age 72 | 0 | 72 | – | 30yr_* NaN |
-
-The exact `expected NaN pattern` column above is *informational* only:
-the R package is the oracle. If R disagrees with our prediction, the R
-output wins and we update the README to reflect what we observed.
+The R package is the oracle for actual NaN positions. If a row
+disagrees with the rule predicted above, we update this section to
+match what R produced.
 
 ---
 
@@ -160,11 +133,11 @@ Identical to existing `tests/data/` CSVs so a future loader can reuse
   "package_version": "<filled by script>",
   "r_version": "<filled by script>",
   "files": {
-    "vignette_base.csv":  { "rows": 5,  "sha256": "<filled>" },
-    "vignette_uacr.csv":  { "rows": 5,  "sha256": "<filled>" },
-    "vignette_hba1c.csv": { "rows": 5,  "sha256": "<filled>" },
-    "vignette_sdi.csv":   { "rows": 5,  "sha256": "<filled>" },
-    "vignette_full.csv":  { "rows": 10, "sha256": "<filled>" }
+    "test_data_base.csv":  { "rows": 5,  "sha256": "<filled>" },
+    "test_data_uacr.csv":  { "rows": 5,  "sha256": "<filled>" },
+    "test_data_hba1c.csv": { "rows": 5,  "sha256": "<filled>" },
+    "test_data_sdi.csv":   { "rows": 5,  "sha256": "<filled>" },
+    "test_data_full.csv":  { "rows": 10, "sha256": "<filled>" }
   }
 }
 ```
@@ -189,7 +162,7 @@ SHA. Defenses:
    ```
    Rscript -e 'remotes::install_github("AHA-DS-Analytics/PREVENT", \
      ref = "f2d830a48be83f030f2221e3e12404c16ba4b8ef")'
-   Rscript scripts/regenerate_vignette_csvs.R
+   Rscript scripts/generate_test_data.R
    git diff tests/new_data/
    ```
    Empty diff = reproducible. Non-empty under the same pinned SHA = bug
@@ -281,9 +254,9 @@ SHA. Reproducibility requires read access to the private upstream repo
 
 ---
 
-### Task 3: Write `scripts/regenerate_vignette_csvs.R`
+### Task 3: Write `scripts/generate_test_data.R`
 
-**Files:** Create `scripts/regenerate_vignette_csvs.R`
+**Files:** Create `scripts/generate_test_data.R`
 
 - [ ] **Step 3.1: Create the directory if it doesn't exist.**
 
@@ -309,7 +282,7 @@ SHA. Reproducibility requires read access to the private upstream repo
   #   git -C /tmp/aha_prevent_upstream checkout f2d830a48be83f030f2221e3e12404c16ba4b8ef
   #   R CMD INSTALL /tmp/aha_prevent_upstream/R/AHAprevent_1.0.0.tar.gz
   # Run:
-  #   Rscript scripts/regenerate_vignette_csvs.R
+  #   Rscript scripts/generate_test_data.R
 
   OUT_DIR <- file.path("tests", "new_data")
 
@@ -340,7 +313,7 @@ SHA. Reproducibility requires read access to the private upstream repo
   # or existing tests/data/. Row purposes documented inline. NA cells are
   # intentional partial-NaN triggers (see specs/04 §3 for the full table).
 
-  # vignette_base.csv (5 rows)
+  # test_data_base.csv (5 rows)
   base_inputs <- data.frame(
     # row 1: valid F mid low-risk
     # row 2: valid M older higher-risk
@@ -360,7 +333,7 @@ SHA. Reproducibility requires read access to the private upstream repo
     statin  = c(0,   1,   0,   0,   0)
   )
 
-  # vignette_uacr.csv (5 rows)
+  # test_data_uacr.csv (5 rows)
   uacr_inputs <- data.frame(
     # row 1: valid F low UACR
     # row 2: valid M high UACR
@@ -381,7 +354,7 @@ SHA. Reproducibility requires read access to the private upstream repo
     uacr    = c(8,   45,  NA,  12,  20)
   )
 
-  # vignette_hba1c.csv (5 rows)
+  # test_data_hba1c.csv (5 rows)
   hba1c_inputs <- data.frame(
     # row 1: valid F
     # row 2: valid M diabetic
@@ -402,7 +375,7 @@ SHA. Reproducibility requires read access to the private upstream repo
     hba1c   = c(5.4, 6.8, NA,  5.7, 5.5)
   )
 
-  # vignette_sdi.csv (5 rows)
+  # test_data_sdi.csv (5 rows)
   sdi_inputs <- data.frame(
     # row 1: valid F low SDI
     # row 2: valid M high SDI
@@ -423,7 +396,7 @@ SHA. Reproducibility requires read access to the private upstream repo
     sdi     = c(2,   8,   NA,  5,   4)
   )
 
-  # vignette_full.csv (10 rows)
+  # test_data_full.csv (10 rows)
   full_inputs <- data.frame(
     # row 1: valid F young low-risk
     # row 2: valid M young low-risk
@@ -462,22 +435,22 @@ SHA. Reproducibility requires read access to the private upstream repo
     out_path
   }
 
-  base_path  <- generate_csv(base_inputs,  prevent_base,  "vignette_base.csv")
-  uacr_path  <- generate_csv(uacr_inputs,  prevent_uacr,  "vignette_uacr.csv")
-  hba1c_path <- generate_csv(hba1c_inputs, prevent_hba1c, "vignette_hba1c.csv")
-  sdi_path   <- generate_csv(sdi_inputs,   prevent_sdi,   "vignette_sdi.csv")
-  full_path  <- generate_csv(full_inputs,  prevent_full,  "vignette_full.csv")
+  base_path  <- generate_csv(base_inputs,  prevent_base,  "test_data_base.csv")
+  uacr_path  <- generate_csv(uacr_inputs,  prevent_uacr,  "test_data_uacr.csv")
+  hba1c_path <- generate_csv(hba1c_inputs, prevent_hba1c, "test_data_hba1c.csv")
+  sdi_path   <- generate_csv(sdi_inputs,   prevent_sdi,   "test_data_sdi.csv")
+  full_path  <- generate_csv(full_inputs,  prevent_full,  "test_data_full.csv")
 
   # --- MANIFEST.json -------------------------------------------------------
 
   sha256_file <- function(path) digest::digest(file = path, algo = "sha256")
 
   files_block <- list(
-    `vignette_base.csv`  = list(rows = nrow(base_inputs),  sha256 = sha256_file(base_path)),
-    `vignette_uacr.csv`  = list(rows = nrow(uacr_inputs),  sha256 = sha256_file(uacr_path)),
-    `vignette_hba1c.csv` = list(rows = nrow(hba1c_inputs), sha256 = sha256_file(hba1c_path)),
-    `vignette_sdi.csv`   = list(rows = nrow(sdi_inputs),   sha256 = sha256_file(sdi_path)),
-    `vignette_full.csv`  = list(rows = nrow(full_inputs),  sha256 = sha256_file(full_path))
+    `test_data_base.csv`  = list(rows = nrow(base_inputs),  sha256 = sha256_file(base_path)),
+    `test_data_uacr.csv`  = list(rows = nrow(uacr_inputs),  sha256 = sha256_file(uacr_path)),
+    `test_data_hba1c.csv` = list(rows = nrow(hba1c_inputs), sha256 = sha256_file(hba1c_path)),
+    `test_data_sdi.csv`   = list(rows = nrow(sdi_inputs),   sha256 = sha256_file(sdi_path)),
+    `test_data_full.csv`  = list(rows = nrow(full_inputs),  sha256 = sha256_file(full_path))
   )
 
   manifest <- list(
@@ -501,7 +474,7 @@ SHA. Reproducibility requires read access to the private upstream repo
 
 - [ ] **Step 3.3: Lint-check the script can at least be parsed.**
 
-  Run: `Rscript -e 'parse("scripts/regenerate_vignette_csvs.R")'`
+  Run: `Rscript -e 'parse("scripts/generate_test_data.R")'`
   Expected: silent (no parse errors).
 
 ---
@@ -512,14 +485,14 @@ SHA. Reproducibility requires read access to the private upstream repo
 
 - [ ] **Step 4.1: Run from repo root.**
 
-  Run: `Rscript scripts/regenerate_vignette_csvs.R`
+  Run: `Rscript scripts/generate_test_data.R`
   Expected output:
   ```
-  wrote tests/new_data/vignette_base.csv  ( 5 rows)
-  wrote tests/new_data/vignette_uacr.csv  ( 5 rows)
-  wrote tests/new_data/vignette_hba1c.csv ( 5 rows)
-  wrote tests/new_data/vignette_sdi.csv   ( 5 rows)
-  wrote tests/new_data/vignette_full.csv  (10 rows)
+  wrote tests/new_data/test_data_base.csv  ( 5 rows)
+  wrote tests/new_data/test_data_uacr.csv  ( 5 rows)
+  wrote tests/new_data/test_data_hba1c.csv ( 5 rows)
+  wrote tests/new_data/test_data_sdi.csv   ( 5 rows)
+  wrote tests/new_data/test_data_full.csv  (10 rows)
   wrote tests/new_data/MANIFEST.json
   done: 5 files, 30 rows total
   ```
@@ -540,13 +513,13 @@ SHA. Reproducibility requires read access to the private upstream repo
 
   Run:
   ```
-  for f in tests/new_data/vignette_*.csv; do echo "=== $f ==="; head -1 "$f"; done
+  for f in tests/new_data/test_data_*.csv; do echo "=== $f ==="; head -1 "$f"; done
   ```
   Expected: each header matches the corresponding existing
   `tests/data/vignette_*.csv` header exactly. Cross-check:
   ```
   for v in base uacr hba1c sdi full; do
-    diff <(head -1 tests/data/vignette_$v.csv) <(head -1 tests/new_data/vignette_$v.csv) \
+    diff <(head -1 tests/data/vignette_$v.csv) <(head -1 tests/new_data/test_data_$v.csv) \
       && echo "$v: schema match"
   done
   ```
@@ -560,9 +533,9 @@ SHA. Reproducibility requires read access to the private upstream repo
   python -c "
   import pandas as pd
   for v in ['base', 'uacr', 'hba1c', 'sdi', 'full']:
-      df = pd.read_csv(f'tests/new_data/vignette_{v}.csv')
+      df = pd.read_csv(f'tests/new_data/test_data_{v}.csv')
       out_cols = [c for c in df.columns if c.startswith(f'prevent_{v}_')]
-      print(f'\n=== vignette_{v}.csv ===')
+      print(f'\n=== test_data_{v}.csv ===')
       print(df[out_cols].isna())
   "
   ```
@@ -579,7 +552,7 @@ SHA. Reproducibility requires read access to the private upstream repo
   python -c "
   import pandas as pd
   for v in ['base', 'uacr', 'hba1c', 'sdi', 'full']:
-      df = pd.read_csv(f'tests/new_data/vignette_{v}.csv')
+      df = pd.read_csv(f'tests/new_data/test_data_{v}.csv')
       out_cols = [c for c in df.columns if c.startswith(f'prevent_{v}_')]
       vals = df[out_cols].stack().dropna()
       print(f'{v:6s}: min={vals.min():.4f}, max={vals.max():.4f}, count={len(vals)}')
@@ -599,7 +572,7 @@ SHA. Reproducibility requires read access to the private upstream repo
 
 - [ ] **Step 6.1: Re-run the generator.**
 
-  Run: `Rscript scripts/regenerate_vignette_csvs.R`
+  Run: `Rscript scripts/generate_test_data.R`
   Expected: identical output to Task 4.1.
 
 - [ ] **Step 6.2: Confirm `git diff` is empty.**
@@ -640,11 +613,11 @@ SHA. Reproducibility requires read access to the private upstream repo
 
   | File | Rows | Purpose |
   |---|---|---|
-  | `vignette_base.csv`  | 5  | base model parity (no addons) |
-  | `vignette_uacr.csv`  | 5  | UACR-addon parity |
-  | `vignette_hba1c.csv` | 5  | HbA1c-addon parity |
-  | `vignette_sdi.csv`   | 5  | SDI-addon parity |
-  | `vignette_full.csv`  | 10 | full model (all 3 addons) parity |
+  | `test_data_base.csv`  | 5  | base model parity (no addons) |
+  | `test_data_uacr.csv`  | 5  | UACR-addon parity |
+  | `test_data_hba1c.csv` | 5  | HbA1c-addon parity |
+  | `test_data_sdi.csv`   | 5  | SDI-addon parity |
+  | `test_data_full.csv`  | 10 | full model (all 3 addons) parity |
   | `MANIFEST.json`      | –  | pinned upstream SHA, R / package versions, per-CSV SHA256 |
 
   Each CSV has all input columns followed by six output columns
@@ -666,7 +639,7 @@ SHA. Reproducibility requires read access to the private upstream repo
 
   ## Reproducibility
 
-  The generator is `scripts/regenerate_vignette_csvs.R`. Inputs are
+  The generator is `scripts/generate_test_data.R`. Inputs are
   hard-coded and deterministic; outputs are deterministic given the
   pinned upstream commit. Re-running the generator on the same pinned
   SHA produces bit-identical CSVs and `MANIFEST.json`.
@@ -684,7 +657,7 @@ SHA. Reproducibility requires read access to the private upstream repo
     checkout f2d830a48be83f030f2221e3e12404c16ba4b8ef
   R CMD INSTALL /tmp/aha_prevent_upstream/R/AHAprevent_1.0.0.tar.gz
   # 2. Re-run the generator
-  Rscript scripts/regenerate_vignette_csvs.R
+  Rscript scripts/generate_test_data.R
   # 3. Diff
   git diff tests/new_data/
   ```
@@ -740,7 +713,7 @@ SHA. Reproducibility requires read access to the private upstream repo
     1. Set up R + install helpers `jsonlite`, `digest`.
     2. `git clone` upstream at `main` (NOT the pinned SHA), then
        `R CMD INSTALL /tmp/aha_prevent_upstream/R/AHAprevent_1.0.0.tar.gz`.
-    3. Run `Rscript scripts/regenerate_vignette_csvs.R`.
+    3. Run `Rscript scripts/generate_test_data.R`.
     4. `git diff --quiet tests/new_data/`. If diff is non-empty,
        open / update an issue with the row-level diff.
 
@@ -784,7 +757,7 @@ SHA. Reproducibility requires read access to the private upstream repo
 
   Run:
   ```
-  git add scripts/regenerate_vignette_csvs.R \
+  git add scripts/generate_test_data.R \
           tests/new_data/ \
           specs/04-add-license-clean-ground-truth-test-data.md
   ```
@@ -798,7 +771,7 @@ SHA. Reproducibility requires read access to the private upstream repo
   test(new_data): add license-clean ground-truth dataset
 
   Per specs/04-add-license-clean-ground-truth-test-data.md:
-  - Add scripts/regenerate_vignette_csvs.R: black-box oracle run of
+  - Add scripts/generate_test_data.R: black-box oracle run of
     upstream AHAprevent (pinned SHA) on synthetic inputs.
   - Add tests/new_data/ with 30 rows across 5 CSVs + MANIFEST.json
     recording pinned SHA, R/package versions, and per-CSV SHA256.
@@ -816,7 +789,7 @@ SHA. Reproducibility requires read access to the private upstream repo
   test(new_data): add license-clean ground-truth dataset
 
   Per specs/04-add-license-clean-ground-truth-test-data.md:
-  - Add scripts/regenerate_vignette_csvs.R: black-box oracle run of
+  - Add scripts/generate_test_data.R: black-box oracle run of
     upstream AHAprevent (pinned SHA) on synthetic inputs.
   - Add tests/new_data/ with 30 rows across 5 CSVs + MANIFEST.json
     recording pinned SHA, R/package versions, and per-CSV SHA256.
@@ -853,7 +826,7 @@ Run through the writing-plans skill's self-review checklist:
    resolved by the noted task.
 
 3. **Type / name consistency:**
-   - File paths: `tests/new_data/`, `scripts/regenerate_vignette_csvs.R`,
+   - File paths: `tests/new_data/`, `scripts/generate_test_data.R`,
      `MANIFEST.json` used consistently throughout.
    - Pinned SHA `f2d830a48be83f030f2221e3e12404c16ba4b8ef` used
      verbatim in §1, Task 2.2, Task 3 script, and Task 7 README.

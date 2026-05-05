@@ -4,25 +4,25 @@
   "package_version": "1.0.0",
   "r_version": "4.5.2",
   "files": {
-    "vignette_base.csv": {
+    "test_data_base.csv": {
       "rows": 5,
-      "sha256": "18f2bc5abd9f50cb50702e9fb321b6151ab592803d75133dd48726e4b315feb3"
+      "sha256": "f58ac5ff09fbf1921a87e5d72a213b21d697d3eeb1e895193c51c3ab80d3944e"
     },
-    "vignette_uacr.csv": {
+    "test_data_uacr.csv": {
       "rows": 5,
-      "sha256": "31226accb72231fc18e31a3a722a298a95c33abb3e7086a11c75e0d5a537cb9c"
+      "sha256": "7623eb900a1f907c23d1aa2472115e809ccd69f64613b5356c06189843bc56ec"
     },
-    "vignette_hba1c.csv": {
+    "test_data_hba1c.csv": {
       "rows": 5,
-      "sha256": "00cdcb25e4781f2a1fa713c5f606e82a19f6d90de640d7a0f4e3a4080022835b"
+      "sha256": "e0df9570f29b2666d6fbde5ffe8c814037cbad7bc868db0385e21783ab37e599"
     },
-    "vignette_sdi.csv": {
+    "test_data_sdi.csv": {
       "rows": 5,
-      "sha256": "caf7ffb499c418e9edfea2d342bd29bcfbd69285692b32c0dfd283c3a4eb28a4"
+      "sha256": "c77ee9508d37b27d01f2634fc685d4781593a248a12fe6a994e7e5d5e138d224"
     },
-    "vignette_full.csv": {
+    "test_data_full.csv": {
       "rows": 10,
-      "sha256": "ea8a5b7b11a383528a1e140bcfe7c2356cd8e9857d6aeacee71d64a4b20436fa"
+      "sha256": "ee76db822ce267bfb225598f2ebbb1b4578c770dcc6264e8ad959254b19be78f"
     }
   }
 }
