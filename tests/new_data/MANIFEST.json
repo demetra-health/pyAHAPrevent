@@ -1,0 +1,27 @@
+{
+  "upstream_repo": "AHA-DS-Analytics/PREVENT",
+  "upstream_commit_sha": "f2d830a48be83f030f2221e3e12404c16ba4b8ef",
+  "package_version": "1.0.0",
+  "files": {
+    "test_data_base.csv": {
+      "rows": 5,
+      "sha256": "f58ac5ff09fbf1921a87e5d72a213b21d697d3eeb1e895193c51c3ab80d3944e"
+    },
+    "test_data_uacr.csv": {
+      "rows": 5,
+      "sha256": "7623eb900a1f907c23d1aa2472115e809ccd69f64613b5356c06189843bc56ec"
+    },
+    "test_data_hba1c.csv": {
+      "rows": 5,
+      "sha256": "e0df9570f29b2666d6fbde5ffe8c814037cbad7bc868db0385e21783ab37e599"
+    },
+    "test_data_sdi.csv": {
+      "rows": 5,
+      "sha256": "c77ee9508d37b27d01f2634fc685d4781593a248a12fe6a994e7e5d5e138d224"
+    },
+    "test_data_full.csv": {
+      "rows": 10,
+      "sha256": "ee76db822ce267bfb225598f2ebbb1b4578c770dcc6264e8ad959254b19be78f"
+    }
+  }
+}
